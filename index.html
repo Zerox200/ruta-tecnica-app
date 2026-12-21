@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ruta Técnica App — Zerox200</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <!-- Aviso discreto de ruta pendiente -->
+    <div id="avisoRutaPendiente" class="reminder-banner hidden" role="status">
+      <div class="reminder-text">
+        <strong id="avisoTitulo">Tienes paradas pendientes en tu ruta.</strong>
+        <span id="avisoDetalle">Revisa tus visitas abiertas para no dejar trabajos ni cobros colgados.</span>
+      </div>
+      <div class="reminder-actions">
+        <button id="btnVerPendientes" type="button" class="btn btn-sm btn-primary">
+          Ver pendientes
+        </button>
+        <button id="btnOcultarAviso" type="button" class="btn btn-sm btn-ghost">
+          Entendido
+        </button>
+      </div>
+    </div>
+
+    <!-- Encabezado -->
+    <header class="header">
+      <div class="title-with-logo">
+        <div class="logo-watermark-box">
+          <button
+            id="btnAbrirLogoGrande"
+            type="button"
+            class="logo-trigger"
+            aria-label="Ver logo de Ruta Técnica App en grande"
+            title="Clic para ampliar logo"
+          >
+            <img
+              src="assets/img/logo-ruta-tecnica.png"
+              alt="Logo Ruta Técnica App"
+              class="header-logo"
+            />
+          </button>
+          <a
+            href="https://zerox200.github.io/programador-web/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="logo-watermark-link"
+            title="Ir a la página oficial de Zerox200"
+            aria-label="Ir a la página oficial de Zerox200"
+          >
+            <img
+              src="assets/img/logo-zerox200.png"
+              alt="Marca de agua ZX2"
+              class="logo-watermark-img"
+            />
+          </a>
+        </div>
+        <div>
+          <div class="title-row">
+            <h1>Ruta Técnica App</h1>
+            <span id="badgeEdicion" class="edition-badge">DEMO</span>
+          </div>
+          <p class="subtitle">Organiza tus visitas en campo, cambia estados en 1 toque y envía tu reporte por WhatsApp.</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <label class="currency-control" for="selectorMoneda">
+          <span>Moneda:</span>
+          <select id="selectorMoneda" aria-label="Seleccionar moneda o símbolo">
+            <option value="$|$">$ (USD / Genérico)</option>
+            <option value="$|MXN">$ MXN</option>
+            <option value="$|COP">$ COP</option>
+            <option value="$|CLP">$ CLP</option>
+            <option value="$|ARS">$ ARS</option>
+            <option value="S/|PEN">S/ (PEN)</option>
+            <option value="€|EUR">€ (EUR)</option>
+          </select>
+        </label>
+        <button id="btnReporteWhatsApp" type="button" class="btn btn-whatsapp">
+          Enviar ruta por WhatsApp
+        </button>
+        <button id="btnLimpiarCompletadas" type="button" class="btn btn-ghost">
+          Limpiar completadas
+        </button>
+        <button id="btnNuevaJornada" type="button" class="btn btn-ghost hidden">
+          Nueva jornada
+        </button>
+      </div>
+    </header>
+
+    <!-- Nota amable de versión demo (sin bloquear uso normal) -->
+    <section id="notaDemoAmable" class="demo-note" aria-label="Información de versión">
+      <span>
+        Estás probando la <strong>Demo</strong> (hasta 6 paradas guardadas). Para rutas ilimitadas, registro de hora de cierre y licencia personal, obtén la <strong>Versión Completa</strong> de pago único.
+      </span>
+      <a href="https://zerox200.github.io/programador-web/" target="_blank" rel="noopener noreferrer">
+        Ver Versión Completa →
+      </a>
+    </section>
+
+    <!-- Aviso suave al alcanzar el tope de la demo -->
+    <div id="avisoLimiteDemo" class="limit-banner hidden" role="alert">
+      <div>
+        <strong>Llegaste al límite de 6 paradas de la versión Demo.</strong>
+        <span>Tu ruta actual sigue guardada. Activa la Versión Completa de pago único para agregar más paradas sin límite.</span>
+      </div>
+      <a
+        href="https://zerox200.github.io/programador-web/"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn btn-sm btn-primary"
+        style="text-decoration:none;"
+      >
+        Obtener Versión Completa
+      </a>
+    </div>
+
+    <!-- Resumen rápido de la jornada -->
+    <section class="stats-grid" aria-label="Resumen de jornada">
+      <div class="stat-card">
+        <span class="stat-label">Total paradas</span>
+        <strong id="statTotal" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Pendientes / En curso</span>
+        <strong id="statActivas" class="stat-value amber">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Completadas</span>
+        <strong id="statCompletadas" class="stat-value emerald">0</strong>
+      </div>
+      <div class="stat-card">
+        <span id="statMontoLabel" class="stat-label">Estimado total ($)</span>
+        <strong id="statMonto" class="stat-value primary">$0.00</strong>
+      </div>
+    </section>
+
+    <!-- Layout principal: Formulario + Lista de paradas -->
+    <main class="main-grid">
+      <!-- Alta rápida de parada -->
+      <section class="panel">
+        <h2>Nueva parada técnica</h2>
+        <form id="formParada" class="form-grid">
+          <div class="field">
+            <label for="cliente">Cliente / Negocio *</label>
+            <input id="cliente" name="cliente" type="text" placeholder="Ej. Taller Mecánico El Sol" required />
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="telefono">Teléfono / WhatsApp (con código país)</label>
+              <input id="telefono" name="telefono" type="tel" placeholder="Ej. 593991234567" />
+            </div>
+            <div class="field">
+              <label id="labelMontoInput" for="monto">Monto estimado ($)</label>
+              <input id="monto" name="monto" type="number" step="0.01" min="0" placeholder="0.00" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sector">Sector / Dirección *</label>
+            <input id="sector" name="sector" type="text" placeholder="Ej. Av. Malecón y Colón" required />
+          </div>
+
+          <div class="field">
+            <label for="servicio">Trabajo a realizar *</label>
+            <input id="servicio" name="servicio" type="text" placeholder="Ej. Revisión eléctrica / compresor" required />
+          </div>
+
+          <div class="field">
+            <label for="hora12">Hora programada</label>
+            <div class="time-ampm-row">
+              <input
+                id="hora12"
+                name="hora12"
+                type="text"
+                inputmode="numeric"
+                placeholder="Ej. 10:30 o 2"
+                aria-label="Hora"
+              />
+              <select id="periodoAmPm" name="periodoAmPm" aria-label="AM o PM">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="nota">Nota técnica / Repuesto</label>
+            <textarea id="nota" name="nota" rows="2" placeholder="Detalles clave antes de llegar..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full">
+            + Agregar parada a la ruta
+          </button>
+        </form>
+      </section>
+
+      <!-- Lista y filtros de paradas -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Paradas de hoy</h2>
+          <div id="filtrosEstado" class="filters">
+            <button type="button" class="chip active" data-filter="TODAS">Todas</button>
+            <button type="button" class="chip" data-filter="Pendiente">Pendientes</button>
+            <button type="button" class="chip" data-filter="En ruta">En ruta</button>
+            <button type="button" class="chip" data-filter="Reprogramado">Reprogramadas</button>
+            <button type="button" class="chip" data-filter="Completado">Completadas</button>
+          </div>
+        </div>
+
+        <div id="listaParadas" class="stops-list"></div>
+      </section>
+    </main>
+
+    <!-- Pie comercial y de licencia Zerox200 -->
+    <footer class="footer">
+      <div>
+        <strong>Ruta Técnica App</strong> · Desarrollado por <strong>Zerox200</strong> · Pago único, sin mensualidades.
+        <div id="textoLicencia" class="license-note">
+          Demo pública de evaluación · La Versión Completa es de licencia individual (1 técnico por compra; no redistribuir).
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="https://zerox200.github.io/programador-web/" target="_blank" rel="noopener noreferrer">
+          Página Zerox200
+        </a>
+        <span>·</span>
+        <a href="https://codepaul.gumroad.com/l/kit-taller-pro" target="_blank" rel="noopener noreferrer">
+          Ver Kit Taller Pro
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modal para ver el logo de Ruta Técnica App en grande con marca de agua ZX2 -->
+  <div id="modalLogo" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tituloModalLogo">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="tituloModalLogo">Ruta Técnica App</strong>
+        <button id="btnCerrarModalLogo" type="button" class="btn btn-sm btn-ghost" aria-label="Cerrar visor de logo">
+          ✕
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-logo-stage">
+          <img
+            src="assets/img/logo-ruta-tecnica.png"
+            alt="Logo de Ruta Técnica App ampliado"
+            class="modal-logo-img"
+          />
+          <a
+            href="https://zerox200.github.io/programador-web/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="modal-watermark-link"
+            title="Ir a la página de Zerox200"
+            aria-label="Ir a la página de Zerox200"
+          >
+            <img
+              src="assets/img/logo-zerox200.png"
+              alt="Marca de agua ZX2"
+              class="modal-watermark-img"
+            />
+          </a>
+        </div>
+      </div>
+      <div class="modal-footer modal-footer-caption">
+        <span>Ruta Técnica App — Marca oficial Zerox200</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
