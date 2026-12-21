@@ -1,5 +1,5 @@
 // Cambia a `false` en la entrega de Versión Completa (pago único)
-const ES_VERSION_DEMO = false;
+const ES_VERSION_DEMO = true;
 const LIMITE_PARADAS_DEMO = 6;
 // Puedes personalizar este texto en cada licencia entregada (ej. "Licencia personal #001 — Uso individual")
 const ETIQUETA_LICENCIA_PRO = "Licencia RT-001 · Paul Erazo — Puesto 1 de 1 (Uso individual · No redistribuir)";
