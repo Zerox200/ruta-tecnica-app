@@ -25,6 +25,15 @@ const btnAbrirLogoGrandeEl = document.getElementById("btnAbrirLogoGrande");
 const modalLogoEl = document.getElementById("modalLogo");
 const btnCerrarModalLogoEl = document.getElementById("btnCerrarModalLogo");
 
+const modalAgendarEl = document.getElementById("modalAgendar");
+const btnCerrarModalAgendarEl = document.getElementById("btnCerrarModalAgendar");
+const btnCancelarAgendarEl = document.getElementById("btnCancelarAgendar");
+const formAgendarEl = document.getElementById("formAgendar");
+const subtituloAgendarEl = document.getElementById("subtituloAgendar");
+const agendaHora12El = document.getElementById("agendaHora12");
+const agendaPeriodoAmPmEl = document.getElementById("agendaPeriodoAmPm");
+const agendaMarcarReprogramadoEl = document.getElementById("agendaMarcarReprogramado");
+
 const avisoBannerEl = document.getElementById("avisoRutaPendiente");
 const avisoTituloEl = document.getElementById("avisoTitulo");
 const avisoDetalleEl = document.getElementById("avisoDetalle");
@@ -42,6 +51,7 @@ let paradas = cargarParadas();
 let monedaActual = cargarMoneda();
 let filtroActual = "TODAS";
 let avisoOculto = false;
+let paradaAgendandoId = null;
 
 function cargarParadas() {
   try {
@@ -151,6 +161,43 @@ function abrirModalLogo() {
 
 function cerrarModalLogo() {
   modalLogoEl.classList.add("hidden");
+}
+
+function abrirModalAgendar(id) {
+  if (ES_VERSION_DEMO) {
+    avisoLimiteDemoEl.classList.remove("hidden");
+    avisoLimiteDemoEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    alert("Agendar está disponible solo en la Versión Completa de pago único.");
+    return;
+  }
+
+  const parada = paradas.find((p) => p.id === id);
+  if (!parada) return;
+
+  paradaAgendandoId = id;
+  subtituloAgendarEl.textContent = `${parada.cliente} · ${parada.sector}`;
+
+  if (parada.hora) {
+    const match = parada.hora.match(/^(\d{1,2}:\d{2})\s*(AM|PM)$/i);
+    if (match) {
+      agendaHora12El.value = match[1];
+      agendaPeriodoAmPmEl.value = match[2].toUpperCase();
+    } else {
+      agendaHora12El.value = parada.hora;
+    }
+  } else {
+    agendaHora12El.value = "";
+    agendaPeriodoAmPmEl.value = new Date().getHours() >= 12 ? "PM" : "AM";
+  }
+
+  agendaMarcarReprogramadoEl.checked = parada.estado !== "Completado";
+  modalAgendarEl.classList.remove("hidden");
+  agendaHora12El.focus();
+}
+
+function cerrarModalAgendar() {
+  paradaAgendandoId = null;
+  modalAgendarEl.classList.add("hidden");
 }
 
 function actualizarRecordatorioYTitulo() {
@@ -304,27 +351,57 @@ function renderLista() {
           </div>
 
           <div class="stop-actions">
-            <button type="button" class="btn btn-primary btn-sm" onclick="cambiarEstado('${p.id}')">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              data-tooltip="Pasa a ${escaparHTML(siguienteEstado(p.estado))}"
+              onclick="cambiarEstado('${p.id}')"
+            >
               Cambiar estado (${escaparHTML(siguienteEstado(p.estado))})
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm ${ES_VERSION_DEMO ? "btn-agenda-locked" : "btn-ghost"}"
+              data-tooltip="${
+                ES_VERSION_DEMO
+                  ? "Solo en Versión Completa"
+                  : "Programa la hora de la parada"
+              }"
+              onclick="abrirModalAgendar('${p.id}')"
+            >
+              ${ES_VERSION_DEMO ? "🔒 Agendar (PRO)" : "🗓️ Agendar"}
             </button>
             ${
               filtroActual === "TODAS"
                 ? `
-                  <button type="button" class="btn btn-ghost btn-sm" onclick="moverParada(${indexReal}, -1)" ${
-                    indexReal === 0 ? "disabled" : ""
-                  }>↑ Subir</button>
-                  <button type="button" class="btn btn-ghost btn-sm" onclick="moverParada(${indexReal}, 1)" ${
-                    indexReal === paradas.length - 1 ? "disabled" : ""
-                  }>↓ Bajar</button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    data-tooltip="Sube la parada en la ruta"
+                    onclick="moverParada(${indexReal}, -1)"
+                    ${indexReal === 0 ? "disabled" : ""}
+                  >↑ Subir</button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    data-tooltip="Baja la parada en la ruta"
+                    onclick="moverParada(${indexReal}, 1)"
+                    ${indexReal === paradas.length - 1 ? "disabled" : ""}
+                  >↓ Bajar</button>
                 `
                 : ""
             }
             ${
               urlWhatsApp
-                ? `<a class="btn btn-whatsapp btn-sm" style="text-decoration:none;" href="${urlWhatsApp}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`
+                ? `<a class="btn btn-whatsapp btn-sm" style="text-decoration:none;" data-tooltip="Escribe por WhatsApp al cliente" href="${urlWhatsApp}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`
                 : ""
             }
-            <button type="button" class="btn btn-ghost btn-sm btn-danger-outline" onclick="eliminarParada('${p.id}')">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-danger-outline"
+              data-tooltip="Elimina esta parada"
+              onclick="eliminarParada('${p.id}')"
+            >
               Eliminar
             </button>
           </div>
@@ -356,9 +433,48 @@ modalLogoEl.addEventListener("click", (e) => {
   }
 });
 
+btnCerrarModalAgendarEl.addEventListener("click", cerrarModalAgendar);
+btnCancelarAgendarEl.addEventListener("click", cerrarModalAgendar);
+
+modalAgendarEl.addEventListener("click", (e) => {
+  if (e.target === modalAgendarEl) {
+    cerrarModalAgendar();
+  }
+});
+
+formAgendarEl.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!paradaAgendandoId || ES_VERSION_DEMO) return;
+
+  const nuevaHora = formatearHoraAmPm(
+    agendaHora12El.value,
+    agendaPeriodoAmPmEl.value
+  );
+  const ahoraIso = new Date().toISOString();
+
+  paradas = paradas.map((p) => {
+    if (p.id !== paradaAgendandoId) return p;
+    return {
+      ...p,
+      hora: nuevaHora,
+      estado: agendaMarcarReprogramadoEl.checked ? "Reprogramado" : p.estado,
+      actualizadoEn: ahoraIso
+    };
+  });
+
+  guardarParadas();
+  cerrarModalAgendar();
+  render();
+});
+
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !modalLogoEl.classList.contains("hidden")) {
-    cerrarModalLogo();
+  if (e.key === "Escape") {
+    if (!modalLogoEl.classList.contains("hidden")) {
+      cerrarModalLogo();
+    }
+    if (!modalAgendarEl.classList.contains("hidden")) {
+      cerrarModalAgendar();
+    }
   }
 });
 
@@ -469,6 +585,7 @@ btnReporteWhatsAppEl.addEventListener("click", () => {
 window.cambiarEstado = cambiarEstado;
 window.moverParada = moverParada;
 window.eliminarParada = eliminarParada;
+window.abrirModalAgendar = abrirModalAgendar;
 
 configurarModoEdicion();
 sincronizarPeriodoPorHoraActual();

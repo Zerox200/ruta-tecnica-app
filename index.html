@@ -15,10 +15,20 @@
         <span id="avisoDetalle">Revisa tus visitas abiertas para no dejar trabajos ni cobros colgados.</span>
       </div>
       <div class="reminder-actions">
-        <button id="btnVerPendientes" type="button" class="btn btn-sm btn-primary">
+        <button
+          id="btnVerPendientes"
+          type="button"
+          class="btn btn-sm btn-primary"
+          data-tooltip="Muestra solo las paradas pendientes"
+        >
           Ver pendientes
         </button>
-        <button id="btnOcultarAviso" type="button" class="btn btn-sm btn-ghost">
+        <button
+          id="btnOcultarAviso"
+          type="button"
+          class="btn btn-sm btn-ghost"
+          data-tooltip="Oculta este aviso por ahora"
+        >
           Entendido
         </button>
       </div>
@@ -78,13 +88,28 @@
             <option value="€|EUR">€ (EUR)</option>
           </select>
         </label>
-        <button id="btnReporteWhatsApp" type="button" class="btn btn-whatsapp">
+        <button
+          id="btnReporteWhatsApp"
+          type="button"
+          class="btn btn-whatsapp"
+          data-tooltip="Genera el resumen de la ruta para WhatsApp"
+        >
           Enviar ruta por WhatsApp
         </button>
-        <button id="btnLimpiarCompletadas" type="button" class="btn btn-ghost">
+        <button
+          id="btnLimpiarCompletadas"
+          type="button"
+          class="btn btn-ghost"
+          data-tooltip="Quita las paradas ya completadas"
+        >
           Limpiar completadas
         </button>
-        <button id="btnNuevaJornada" type="button" class="btn btn-ghost hidden">
+        <button
+          id="btnNuevaJornada"
+          type="button"
+          class="btn btn-ghost hidden"
+          data-tooltip="Limpia todo para iniciar una nueva jornada"
+        >
           Nueva jornada
         </button>
       </div>
@@ -192,7 +217,11 @@
             <textarea id="nota" name="nota" rows="2" placeholder="Detalles clave antes de llegar..."></textarea>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-full">
+          <button
+            type="submit"
+            class="btn btn-primary btn-full"
+            data-tooltip="Guarda la parada en tu ruta"
+          >
             + Agregar parada a la ruta
           </button>
         </form>
@@ -270,6 +299,51 @@
       <div class="modal-footer modal-footer-caption">
         <span>Ruta Técnica App — Marca oficial Zerox200</span>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal para Agendar hora de parada (solo Versión Completa) -->
+  <div id="modalAgendar" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tituloModalAgendar">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="tituloModalAgendar">Agendar parada</strong>
+        <button id="btnCerrarModalAgendar" type="button" class="btn btn-sm btn-ghost" aria-label="Cerrar ventana de agendar">
+          ✕
+        </button>
+      </div>
+      <form id="formAgendar" class="modal-body-form">
+        <p id="subtituloAgendar" class="modal-subtext"></p>
+        <div class="field">
+          <label for="agendaHora12">Hora agendada</label>
+          <div class="time-ampm-row">
+            <input
+              id="agendaHora12"
+              name="agendaHora12"
+              type="text"
+              inputmode="numeric"
+              placeholder="Ej. 9:30 o 4"
+              aria-label="Hora agendada"
+              required
+            />
+            <select id="agendaPeriodoAmPm" name="agendaPeriodoAmPm" aria-label="AM o PM">
+              <option value="AM">AM</option>
+              <option value="PM">PM</option>
+            </select>
+          </div>
+        </div>
+        <label class="checkbox-inline">
+          <input id="agendaMarcarReprogramado" type="checkbox" checked />
+          <span>Cambiar estado a <strong>Reprogramado</strong></span>
+        </label>
+        <div class="modal-actions-row">
+          <button type="button" id="btnCancelarAgendar" class="btn btn-ghost btn-sm">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm">
+            Guardar agenda
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 

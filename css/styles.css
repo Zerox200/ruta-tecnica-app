@@ -679,3 +679,90 @@ h1 {
   object-fit: contain;
   display: block;
 }
+
+/* Mensajitos rápidos al pasar el cursor */
+@media (hover: hover) {
+  [data-tooltip] {
+    position: relative;
+  }
+
+  [data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 7px);
+    left: 50%;
+    transform: translateX(-50%) translateY(3px);
+    background: #0b0e14;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 0.74rem;
+    font-weight: 500;
+    line-height: 1.25;
+    width: max-content;
+    max-width: 220px;
+    white-space: normal;
+    text-align: center;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    transition-delay: 0s;
+    z-index: 40;
+  }
+
+  [data-tooltip]:hover::after,
+  [data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    transition-delay: 0.08s;
+  }
+}
+
+/* Botón Agendar en modo Demo */
+.btn-agenda-locked {
+  background: rgba(168, 85, 247, 0.12);
+  border-color: rgba(168, 85, 247, 0.35);
+  color: #e9d5ff;
+  opacity: 0.82;
+}
+
+.btn-agenda-locked:hover {
+  opacity: 1;
+}
+
+/* Modal de Agendar */
+.modal-body-form {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-subtext {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.checkbox-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.checkbox-inline input {
+  width: auto;
+  margin: 0;
+}
+
+.modal-actions-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+}
