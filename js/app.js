@@ -1,8 +1,26 @@
 // Cambia a `false` en la entrega de Versión Completa (pago único)
 const ES_VERSION_DEMO = true;
 const LIMITE_PARADAS_DEMO = 6;
-// Puedes personalizar este texto en cada licencia entregada (ej. "Licencia personal #001 — Uso individual")
+// Respaldo si abren la Versión Completa sin parámetros ?lic=...&cliente=... en la URL
 const ETIQUETA_LICENCIA_PRO = "Licencia RT-001 · Paul Erazo — Puesto 1 de 1 (Uso individual · No redistribuir)";
+
+function obtenerLicenciaActiva() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const codigoUrl = (params.get("lic") || "").trim();
+    const clienteUrl = (params.get("cliente") || "").trim();
+
+    if (codigoUrl && clienteUrl) {
+      return `Licencia ${codigoUrl} · ${clienteUrl} — Puesto 1 de 1 (Uso individual · No redistribuir)`;
+    }
+    if (codigoUrl) {
+      return `Licencia ${codigoUrl} — Puesto 1 de 1 (Uso individual · No redistribuir)`;
+    }
+  } catch {
+    // Si falla la lectura de URL, usa la etiqueta por defecto
+  }
+  return ETIQUETA_LICENCIA_PRO;
+}
 
 const STORAGE_KEY = "zerox200_ruta_tecnica_paradas_v1";
 const MONEDA_STORAGE_KEY = "zerox200_ruta_tecnica_moneda_v1";
@@ -151,7 +169,7 @@ function configurarModoEdicion() {
     notaDemoAmableEl.classList.add("hidden");
     avisoLimiteDemoEl.classList.add("hidden");
     btnNuevaJornadaEl.classList.remove("hidden");
-    textoLicenciaEl.textContent = ETIQUETA_LICENCIA_PRO;
+    textoLicenciaEl.textContent = obtenerLicenciaActiva();
   }
 }
 
