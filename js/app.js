@@ -1,26 +1,36 @@
-// Cambia a `false` en la entrega de Versión Completa (pago único)
-const ES_VERSION_DEMO = true;
 const LIMITE_PARADAS_DEMO = 6;
-// Respaldo si abren la Versión Completa sin parámetros ?lic=...&cliente=... en la URL
+// Respaldo si activan modo COMPLETA sin parámetros ?lic=...&cliente=... en la URL
 const ETIQUETA_LICENCIA_PRO = "Licencia RT-001 · Paul Erazo — Puesto 1 de 1 (Uso individual · No redistribuir)";
 
-function obtenerLicenciaActiva() {
+function leerParametrosLicencia() {
   try {
     const params = new URLSearchParams(window.location.search);
-    const codigoUrl = (params.get("lic") || "").trim();
-    const clienteUrl = (params.get("cliente") || "").trim();
+    const codigo = (params.get("lic") || "").trim();
+    const cliente = (params.get("cliente") || "").trim();
+    const modo = (params.get("modo") || "").trim().toLowerCase();
 
-    if (codigoUrl && clienteUrl) {
-      return `Licencia ${codigoUrl} · ${clienteUrl} — Puesto 1 de 1 (Uso individual · No redistribuir)`;
+    const esCompletaPorUrl = Boolean(codigo) || modo === "pro" || modo === "completa";
+
+    let etiqueta = ETIQUETA_LICENCIA_PRO;
+    if (codigo && cliente) {
+      etiqueta = `Licencia ${codigo} · ${cliente} — Puesto 1 de 1 (Uso individual · No redistribuir)`;
+    } else if (codigo) {
+      etiqueta = `Licencia ${codigo} — Puesto 1 de 1 (Uso individual · No redistribuir)`;
     }
-    if (codigoUrl) {
-      return `Licencia ${codigoUrl} — Puesto 1 de 1 (Uso individual · No redistribuir)`;
-    }
+
+    return {
+      esDemo: !esCompletaPorUrl,
+      etiqueta
+    };
   } catch {
-    // Si falla la lectura de URL, usa la etiqueta por defecto
+    return {
+      esDemo: true,
+      etiqueta: ETIQUETA_LICENCIA_PRO
+    };
   }
-  return ETIQUETA_LICENCIA_PRO;
 }
+
+let estadoLicencia = leerParametrosLicencia();
 
 const STORAGE_KEY = "zerox200_ruta_tecnica_paradas_v1";
 const MONEDA_STORAGE_KEY = "zerox200_ruta_tecnica_moneda_v1";
@@ -156,7 +166,9 @@ function sincronizarPeriodoPorHoraActual() {
 }
 
 function configurarModoEdicion() {
-  if (ES_VERSION_DEMO) {
+  estadoLicencia = leerParametrosLicencia();
+
+  if (estadoLicencia.esDemo) {
     badgeEdicionEl.textContent = "DEMO";
     badgeEdicionEl.classList.remove("pro");
     notaDemoAmableEl.classList.remove("hidden");
@@ -169,7 +181,7 @@ function configurarModoEdicion() {
     notaDemoAmableEl.classList.add("hidden");
     avisoLimiteDemoEl.classList.add("hidden");
     btnNuevaJornadaEl.classList.remove("hidden");
-    textoLicenciaEl.textContent = obtenerLicenciaActiva();
+    textoLicenciaEl.textContent = estadoLicencia.etiqueta;
   }
 }
 
@@ -182,7 +194,7 @@ function cerrarModalLogo() {
 }
 
 function abrirModalAgendar(id) {
-  if (ES_VERSION_DEMO) {
+  if (estadoLicencia.esDemo) {
     avisoLimiteDemoEl.classList.remove("hidden");
     avisoLimiteDemoEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
     alert("Agendar está disponible solo en la Versión Completa de pago único.");
@@ -271,7 +283,7 @@ function cambiarEstado(id) {
     if (p.id !== id) return p;
     const nuevoEstado = siguienteEstado(p.estado);
     const completadoEn =
-      !ES_VERSION_DEMO && nuevoEstado === "Completado"
+      !estadoLicencia.esDemo && nuevoEstado === "Completado"
         ? p.completadoEn || ahoraIso
         : nuevoEstado !== "Completado"
           ? ""
@@ -301,7 +313,7 @@ function moverParada(index, direccion) {
 
 function eliminarParada(id) {
   paradas = paradas.filter((p) => p.id !== id);
-  if (!ES_VERSION_DEMO || paradas.length < LIMITE_PARADAS_DEMO) {
+  if (!estadoLicencia.esDemo || paradas.length < LIMITE_PARADAS_DEMO) {
     avisoLimiteDemoEl.classList.add("hidden");
   }
   guardarParadas();
@@ -348,7 +360,7 @@ function renderLista() {
         : "";
 
       const horaCierreTexto =
-        !ES_VERSION_DEMO && p.estado === "Completado" && p.completadoEn
+        !estadoLicencia.esDemo && p.estado === "Completado" && p.completadoEn
           ? ` · ✅ Cerrada ${formatearHoraCorta(p.completadoEn)}`
           : "";
 
@@ -379,15 +391,15 @@ function renderLista() {
             </button>
             <button
               type="button"
-              class="btn btn-sm ${ES_VERSION_DEMO ? "btn-agenda-locked" : "btn-ghost"}"
+              class="btn btn-sm ${estadoLicencia.esDemo ? "btn-agenda-locked" : "btn-ghost"}"
               data-tooltip="${
-                ES_VERSION_DEMO
+                estadoLicencia.esDemo
                   ? "Solo en Versión Completa"
                   : "Programa la hora de la parada"
               }"
               onclick="abrirModalAgendar('${p.id}')"
             >
-              ${ES_VERSION_DEMO ? "🔒 Agendar (PRO)" : "🗓️ Agendar"}
+              ${estadoLicencia.esDemo ? "🔒 Agendar (PRO)" : "🗓️ Agendar"}
             </button>
             ${
               filtroActual === "TODAS"
@@ -462,7 +474,7 @@ modalAgendarEl.addEventListener("click", (e) => {
 
 formAgendarEl.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (!paradaAgendandoId || ES_VERSION_DEMO) return;
+  if (!paradaAgendandoId || estadoLicencia.esDemo) return;
 
   const nuevaHora = formatearHoraAmPm(
     agendaHora12El.value,
@@ -499,7 +511,7 @@ document.addEventListener("keydown", (e) => {
 formParadaEl.addEventListener("submit", (e) => {
   e.preventDefault();
 
-  if (ES_VERSION_DEMO && paradas.length >= LIMITE_PARADAS_DEMO) {
+  if (estadoLicencia.esDemo && paradas.length >= LIMITE_PARADAS_DEMO) {
     avisoLimiteDemoEl.classList.remove("hidden");
     avisoLimiteDemoEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
     return;
@@ -554,7 +566,7 @@ btnOcultarAvisoEl.addEventListener("click", () => {
 
 btnLimpiarCompletadasEl.addEventListener("click", () => {
   paradas = paradas.filter((p) => p.estado !== "Completado");
-  if (!ES_VERSION_DEMO || paradas.length < LIMITE_PARADAS_DEMO) {
+  if (!estadoLicencia.esDemo || paradas.length < LIMITE_PARADAS_DEMO) {
     avisoLimiteDemoEl.classList.add("hidden");
   }
   guardarParadas();
@@ -579,7 +591,7 @@ btnReporteWhatsAppEl.addEventListener("click", () => {
   const fecha = new Date().toLocaleDateString();
   const lineas = paradas.map((p, i) => {
     const cierre =
-      !ES_VERSION_DEMO && p.estado === "Completado" && p.completadoEn
+      !estadoLicencia.esDemo && p.estado === "Completado" && p.completadoEn
         ? ` [Cerrada ${formatearHoraCorta(p.completadoEn)}]`
         : "";
     return `${i + 1}. [${p.estado}] ${p.cliente} (${p.sector}) - ${p.servicio}${
