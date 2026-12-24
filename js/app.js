@@ -253,31 +253,46 @@ function cerrarModalLogo() {
 
 function abrirModalAgendar(id) {
   const parada = paradas.find((p) => p.id === id);
-  if (!parada) return;
+  if (!parada || !modalAgendarEl) return;
 
   paradaAgendandoId = id;
-  tituloModalAgendarEl.textContent = "Agendar fecha y hora";
-  subtituloAgendarEl.textContent = `${parada.cliente} · ${parada.sector}`;
-  agendaFechaEl.value = parada.fecha || obtenerFechaHoyISO();
-
-  if (parada.hora) {
-    ajustarHoraAlSelector(agendaHoraSelectEl, parada.hora);
-    const match = parada.hora.match(/^(?:\d{1,2}:\d{2})\s*(AM|PM)$/i);
-    if (match) {
-      agendaPeriodoAmPmEl.value = match[2].toUpperCase();
-    }
-  } else {
-    agendaHoraSelectEl.value = "";
-    agendaPeriodoAmPmEl.value = new Date().getHours() >= 12 ? "PM" : "AM";
+  if (tituloModalAgendarEl) {
+    tituloModalAgendarEl.textContent = "Agendar fecha y hora";
+  }
+  if (subtituloAgendarEl) {
+    subtituloAgendarEl.textContent = `${parada.cliente} · ${parada.sector}`;
+  }
+  if (agendaFechaEl) {
+    agendaFechaEl.value = parada.fecha || obtenerFechaHoyISO();
   }
 
+  if (agendaHoraSelectEl) {
+    if (parada.hora) {
+      ajustarHoraAlSelector(agendaHoraSelectEl, parada.hora);
+      const match = parada.hora.match(/^(?:\d{1,2}:\d{2})\s*(AM|PM)$/i);
+      if (match && agendaPeriodoAmPmEl) {
+        agendaPeriodoAmPmEl.value = match[2].toUpperCase();
+      }
+    } else {
+      agendaHoraSelectEl.value = "9:00";
+      if (agendaPeriodoAmPmEl) {
+        agendaPeriodoAmPmEl.value = new Date().getHours() >= 12 ? "PM" : "AM";
+      }
+    }
+  }
+
+  modalAgendarEl.style.display = "";
   modalAgendarEl.classList.remove("hidden");
-  agendaFechaEl.focus();
+  if (agendaFechaEl) {
+    agendaFechaEl.focus();
+  }
 }
 
 function cerrarModalAgendar() {
   paradaAgendandoId = null;
-  modalAgendarEl.classList.add("hidden");
+  if (modalAgendarEl) {
+    modalAgendarEl.classList.add("hidden");
+  }
 }
 
 function actualizarRecordatorioYTitulo() {
@@ -391,7 +406,9 @@ function activarFiltro(nuevoFiltro) {
 }
 
 function obtenerParadasFiltradas() {
-  if (filtroActual === "TODAS") return paradas;
+  if (filtroActual === "TODAS") {
+    return paradas.filter((p) => p.estado !== "Completado");
+  }
   if (filtroActual === "HOY") {
     return paradas.filter((p) => esCitaDeHoy(p) && p.estado !== "Completado");
   }
@@ -451,22 +468,28 @@ function renderLista() {
           </div>
 
           <div class="stop-actions">
-            <button
-              type="button"
-              class="btn btn-primary btn-sm"
-              data-tooltip="Pasa a ${escaparHTML(siguienteEstado(p.estado))}"
-              onclick="cambiarEstado('${p.id}')"
-            >
-              Cambiar estado (${escaparHTML(siguienteEstado(p.estado))})
-            </button>
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm"
-              data-tooltip="Programa la fecha y hora de la parada"
-              onclick="abrirModalAgendar('${p.id}')"
-            >
-              🗓️ Agendar
-            </button>
+            ${
+              p.estado !== "Completado"
+                ? `
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    data-tooltip="Pasa a ${escaparHTML(siguienteEstado(p.estado))}"
+                    onclick="cambiarEstado('${p.id}')"
+                  >
+                    Cambiar estado (${escaparHTML(siguienteEstado(p.estado))})
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    data-tooltip="Programa la fecha y hora de la parada"
+                    onclick="abrirModalAgendar('${p.id}')"
+                  >
+                    🗓️ Agendar
+                  </button>
+                `
+                : ""
+            }
             ${
               filtroActual === "TODAS"
                 ? `
@@ -555,6 +578,8 @@ formAgendarEl.addEventListener("submit", (e) => {
       ...p,
       fecha: nuevaFecha,
       hora: nuevaHora,
+      estado: "Pendiente",
+      completadoEn: "",
       actualizadoEn: ahoraIso
     };
   });
