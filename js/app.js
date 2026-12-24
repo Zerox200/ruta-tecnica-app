@@ -251,17 +251,132 @@ function cerrarModalLogo() {
   modalLogoEl.classList.add("hidden");
 }
 
+
+// Respaldo garantizado para Agendar / Reprogramar: crea o muestra un modal limpio
+// directamente en el DOM si hace falta, sin depender de reglas CSS externas que lo oculten.
+function asegurarModalRespaldoAgendar() {
+  let box = document.getElementById("zx2ModalAgendarDirecto");
+  if (box) return box;
+
+  box = document.createElement("div");
+  box.id = "zx2ModalAgendarDirecto";
+  box.style.cssText = [
+    "position:fixed",
+    "inset:0",
+    "background:rgba(15,23,42,0.75)",
+    "display:none",
+    "align-items:center",
+    "justify-content:center",
+    "z-index:2147483647",
+    "padding:16px"
+  ].join(";");
+
+  box.innerHTML = `
+    <div style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:12px;width:100%;max-width:380px;padding:18px;box-shadow:0 20px 40px rgba(0,0,0,0.5);font-family:system-ui,sans-serif;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong style="font-size:16px;">Agendar fecha y hora</strong>
+        <button type="button" id="zx2CerrarAgendarBtn" style="background:transparent;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:2px 8px;cursor:pointer;">✕</button>
+      </div>
+      <div id="zx2SubtituloAgendar" style="font-size:13px;color:#94a3b8;margin-bottom:12px;"></div>
+      <div style="margin-bottom:10px;">
+        <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">Fecha programada</label>
+        <input type="date" id="zx2FechaAgenda" style="width:100%;padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;" />
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">Hora agendada</label>
+        <div style="display:flex;gap:8px;">
+          <select id="zx2HoraAgenda" style="flex:1;padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+            <option value="">-- Hora --</option>
+            <option value="1:00">1:00</option>
+            <option value="1:30">1:30</option>
+            <option value="2:00">2:00</option>
+            <option value="2:30">2:30</option>
+            <option value="3:00">3:00</option>
+            <option value="3:30">3:30</option>
+            <option value="4:00">4:00</option>
+            <option value="4:30">4:30</option>
+            <option value="5:00">5:00</option>
+            <option value="5:30">5:30</option>
+            <option value="6:00">6:00</option>
+            <option value="6:30">6:30</option>
+            <option value="7:00">7:00</option>
+            <option value="7:30">7:30</option>
+            <option value="8:00">8:00</option>
+            <option value="8:30">8:30</option>
+            <option value="9:00">9:00</option>
+            <option value="9:30">9:30</option>
+            <option value="10:00">10:00</option>
+            <option value="10:30">10:30</option>
+            <option value="11:00">11:00</option>
+            <option value="11:30">11:30</option>
+            <option value="12:00">12:00</option>
+            <option value="12:30">12:30</option>
+          </select>
+          <select id="zx2PeriodoAgenda" style="width:84px;padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+            <option value="AM">AM</option>
+            <option value="PM">PM</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" id="zx2CancelarAgendarBtn" style="background:#334155;color:#f8fafc;border:none;border-radius:8px;padding:8px 12px;cursor:pointer;">Cancelar</button>
+        <button type="button" id="zx2GuardarAgendarBtn" style="background:#2563eb;color:#ffffff;border:none;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;">Guardar fecha y hora</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(box);
+
+  const cerrar = () => {
+    paradaAgendandoId = null;
+    box.style.display = "none";
+  };
+
+  box.addEventListener("click", (ev) => {
+    if (ev.target === box) cerrar();
+  });
+  box.querySelector("#zx2CerrarAgendarBtn").addEventListener("click", cerrar);
+  box.querySelector("#zx2CancelarAgendarBtn").addEventListener("click", cerrar);
+
+  box.querySelector("#zx2GuardarAgendarBtn").addEventListener("click", () => {
+    if (!paradaAgendandoId) return;
+    const nuevaFecha = box.querySelector("#zx2FechaAgenda").value || obtenerFechaHoyISO();
+    const horaSel = box.querySelector("#zx2HoraAgenda").value;
+    const perSel = box.querySelector("#zx2PeriodoAgenda").value;
+    const nuevaHora = construirHoraSeleccionada(horaSel, perSel);
+    const ahoraIso = new Date().toISOString();
+
+    paradas = paradas.map((item) => {
+      if (item.id !== paradaAgendandoId) return item;
+      return {
+        ...item,
+        fecha: nuevaFecha,
+        hora: nuevaHora,
+        estado: "Pendiente",
+        completadoEn: "",
+        actualizadoEn: ahoraIso
+      };
+    });
+
+    guardarParadas();
+    cerrar();
+    render();
+  });
+
+  return box;
+}
+
 function abrirModalAgendar(id) {
   const parada = paradas.find((p) => p.id === id);
   if (!parada) return;
 
-  const modalEl = document.getElementById("modalAgendar");
-  const subEl = document.getElementById("subtituloAgendar");
-  const fechaEl = document.getElementById("agendaFecha");
-  const horaEl = document.getElementById("agendaHoraSelect");
-  const perEl = document.getElementById("agendaPeriodoAmPm");
-
   paradaAgendandoId = id;
+  const box = asegurarModalRespaldoAgendar();
+  const subEl = box.querySelector("#zx2SubtituloAgendar");
+  const fechaEl = box.querySelector("#zx2FechaAgenda");
+  const horaEl = box.querySelector("#zx2HoraAgenda");
+  const perEl = box.querySelector("#zx2PeriodoAgenda");
+
   if (subEl) {
     subEl.textContent = `${parada.cliente} · ${parada.sector}`;
   }
@@ -283,13 +398,7 @@ function abrirModalAgendar(id) {
     }
   }
 
-  if (modalEl) {
-    modalEl.classList.remove("hidden");
-    modalEl.style.display = "flex";
-    modalEl.style.opacity = "1";
-    modalEl.style.visibility = "visible";
-    modalEl.style.zIndex = "9999";
-  }
+  box.style.display = "flex";
   if (fechaEl) {
     fechaEl.focus();
   }
