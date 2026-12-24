@@ -32,8 +32,18 @@ function leerParametrosLicencia() {
 
 let estadoLicencia = leerParametrosLicencia();
 
-const STORAGE_KEY = "zerox200_ruta_tecnica_paradas_v1";
-const MONEDA_STORAGE_KEY = "zerox200_ruta_tecnica_moneda_v1";
+const STORAGE_KEY_DEMO = "zerox200_ruta_tecnica_paradas_demo_v1";
+const STORAGE_KEY_PRO = "zerox200_ruta_tecnica_paradas_pro_v1";
+const MONEDA_STORAGE_KEY_DEMO = "zerox200_ruta_tecnica_moneda_demo_v1";
+const MONEDA_STORAGE_KEY_PRO = "zerox200_ruta_tecnica_moneda_pro_v1";
+
+function obtenerClaveParadas() {
+  return estadoLicencia && estadoLicencia.esDemo ? STORAGE_KEY_DEMO : STORAGE_KEY_PRO;
+}
+
+function obtenerClaveMoneda() {
+  return estadoLicencia && estadoLicencia.esDemo ? MONEDA_STORAGE_KEY_DEMO : MONEDA_STORAGE_KEY_PRO;
+}
 // Solo dos estados de avance rápido: En ruta y Completado (con Pendiente al inicio)
 const ESTADOS = ["Pendiente", "En ruta", "Completado"];
 
@@ -134,7 +144,7 @@ let paradaAgendandoId = null;
 
 function cargarParadas() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(obtenerClaveParadas());
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -142,19 +152,19 @@ function cargarParadas() {
 }
 
 function guardarParadas() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(paradas));
+  localStorage.setItem(obtenerClaveParadas(), JSON.stringify(paradas));
 }
 
 function cargarMoneda() {
   try {
-    return localStorage.getItem(MONEDA_STORAGE_KEY) || "$|$";
+    return localStorage.getItem(obtenerClaveMoneda()) || "$|$";
   } catch {
     return "$|$";
   }
 }
 
 function guardarMoneda(valor) {
-  localStorage.setItem(MONEDA_STORAGE_KEY, valor);
+  localStorage.setItem(obtenerClaveMoneda(), valor);
 }
 
 function obtenerInfoMoneda() {
@@ -225,6 +235,11 @@ function sincronizarFechaYPeriodoPorDefecto() {
 
 function configurarModoEdicion() {
   estadoLicencia = leerParametrosLicencia();
+  paradas = cargarParadas().map(normalizarParada);
+  monedaActual = cargarMoneda();
+  if (selectorMonedaEl) {
+    selectorMonedaEl.value = monedaActual;
+  }
 
   if (estadoLicencia.esDemo) {
     badgeEdicionEl.textContent = "DEMO";
@@ -367,6 +382,10 @@ function asegurarModalRespaldoAgendar() {
 }
 
 function abrirModalAgendar(id) {
+  if (estadoLicencia && estadoLicencia.esDemo) {
+    alert("La agenda de fecha y hora está disponible en la Versión Completa. En la Demo puedes probar tus paradas sin agendar citas.");
+    return;
+  }
   const parada = paradas.find((p) => p.id === id);
   if (!parada) return;
 
@@ -602,15 +621,21 @@ function renderLista() {
                   >
                     Cambiar estado (${escaparHTML(siguienteEstado(p.estado))})
                   </button>
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm"
-                    data-action="agendar"
-                    data-id="${escaparHTML(p.id)}"
-                    data-tooltip="Programa la fecha y hora de la parada"
-                  >
-                    🗓️ Agendar
-                  </button>
+                  ${
+                    !estadoLicencia.esDemo
+                      ? `
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm"
+                          data-action="agendar"
+                          data-id="${escaparHTML(p.id)}"
+                          data-tooltip="Programa la fecha y hora de la parada"
+                        >
+                          🗓️ Agendar
+                        </button>
+                      `
+                      : ""
+                  }
                 `
                 : ""
             }
