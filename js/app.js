@@ -54,11 +54,13 @@ const modalLogoEl = document.getElementById("modalLogo");
 const btnCerrarModalLogoEl = document.getElementById("btnCerrarModalLogo");
 
 const modalAgendarEl = document.getElementById("modalAgendar");
+const tituloModalAgendarEl = document.getElementById("tituloModalAgendar");
 const btnCerrarModalAgendarEl = document.getElementById("btnCerrarModalAgendar");
 const btnCancelarAgendarEl = document.getElementById("btnCancelarAgendar");
 const formAgendarEl = document.getElementById("formAgendar");
 const subtituloAgendarEl = document.getElementById("subtituloAgendar");
-const agendaHora12El = document.getElementById("agendaHora12");
+const agendaFechaEl = document.getElementById("agendaFecha");
+const agendaHoraSelectEl = document.getElementById("agendaHoraSelect");
 const agendaPeriodoAmPmEl = document.getElementById("agendaPeriodoAmPm");
 const agendaMarcarReprogramadoEl = document.getElementById("agendaMarcarReprogramado");
 
@@ -75,7 +77,52 @@ const statMontoLabelEl = document.getElementById("statMontoLabel");
 const statMontoEl = document.getElementById("statMonto");
 const labelMontoInputEl = document.getElementById("labelMontoInput");
 
-let paradas = cargarParadas();
+function obtenerFechaHoyISO() {
+  const ahora = new Date();
+  const y = ahora.getFullYear();
+  const m = String(ahora.getMonth() + 1).padStart(2, "0");
+  const d = String(ahora.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatearFechaCorta(fechaIso) {
+  if (!fechaIso) return "";
+  const partes = fechaIso.split("-");
+  if (partes.length !== 3) return fechaIso;
+  const [y, m, d] = partes;
+  const hoyIso = obtenerFechaHoyISO();
+  if (fechaIso === hoyIso) return `Hoy (${d}/${m})`;
+  return `${d}/${m}/${y}`;
+}
+
+function esCitaFutura(parada) {
+  if (!parada || !parada.fecha) return false;
+  return parada.fecha > obtenerFechaHoyISO();
+}
+
+function esCitaDeHoy(parada) {
+  if (!parada) return true;
+  if (!parada.fecha) return true;
+  return parada.fecha <= obtenerFechaHoyISO();
+}
+
+function normalizarParada(p) {
+  const fechaFallback =
+    p.fecha ||
+    (p.creadoEn && !Number.isNaN(new Date(p.creadoEn).getTime())
+      ? (() => {
+          const dt = new Date(p.creadoEn);
+          return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+        })()
+      : obtenerFechaHoyISO());
+
+  return {
+    ...p,
+    fecha: fechaFallback
+  };
+}
+
+let paradas = cargarParadas().map(normalizarParada);
 let monedaActual = cargarMoneda();
 let filtroActual = "TODAS";
 let avisoOculto = false;
@@ -139,30 +186,37 @@ function formatearHoraCorta(fechaIso) {
   return fecha.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function formatearHoraAmPm(horaInput, periodo) {
-  const limpio = (horaInput || "").trim();
+function construirHoraSeleccionada(horaValor, periodo) {
+  const limpio = (horaValor || "").trim();
   if (!limpio) return "";
-
-  const sinSufijo = limpio.replace(/\s*(am|pm)\s*$/i, "").trim();
-  const partes = sinSufijo.split(":");
-  let horas = parseInt(partes[0], 10);
-  let minutos = partes.length > 1 ? parseInt(partes[1], 10) : 0;
-
-  if (Number.isNaN(horas) || Number.isNaN(minutos)) {
-    return `${limpio} ${periodo || "AM"}`.trim();
-  }
-
-  horas = Math.max(1, Math.min(12, horas));
-  minutos = Math.max(0, Math.min(59, minutos));
-
-  const mm = String(minutos).padStart(2, "0");
-  return `${horas}:${mm} ${periodo || "AM"}`;
+  return `${limpio} ${periodo || "AM"}`.trim();
 }
 
-function sincronizarPeriodoPorHoraActual() {
+function ajustarHoraAlSelector(selectEl, horaStr) {
+  if (!selectEl) return;
+  if (!horaStr) {
+    selectEl.value = "";
+    return;
+  }
+  const match = horaStr.match(/^(\d{1,2}:\d{2})\s*(AM|PM)$/i);
+  const candidato = match ? match[1] : horaStr.replace(/\s*(am|pm)\s*$/i, "").trim();
+  const existe = Array.from(selectEl.options).some((opt) => opt.value === candidato);
+  selectEl.value = existe ? candidato : "";
+}
+
+function sincronizarFechaYPeriodoPorDefecto() {
+  const fechaInput = document.getElementById("fechaProgramada");
+  if (fechaInput && !fechaInput.value) {
+    fechaInput.value = obtenerFechaHoyISO();
+  }
+  const horaSel = document.getElementById("horaSelect");
+  if (horaSel) {
+    horaSel.value = "";
+  }
   const selectPeriodo = document.getElementById("periodoAmPm");
-  if (!selectPeriodo) return;
-  selectPeriodo.value = new Date().getHours() >= 12 ? "PM" : "AM";
+  if (selectPeriodo) {
+    selectPeriodo.value = new Date().getHours() >= 12 ? "PM" : "AM";
+  }
 }
 
 function configurarModoEdicion() {
@@ -193,11 +247,11 @@ function cerrarModalLogo() {
   modalLogoEl.classList.add("hidden");
 }
 
-function abrirModalAgendar(id) {
+function abrirModalAgendar(id, forzarReprogramado = false) {
   if (estadoLicencia.esDemo) {
     avisoLimiteDemoEl.classList.remove("hidden");
     avisoLimiteDemoEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    alert("Agendar está disponible solo en la Versión Completa de pago único.");
+    alert("Agendar y reprogramar con fecha están disponibles en la Versión Completa de pago único.");
     return;
   }
 
@@ -205,24 +259,26 @@ function abrirModalAgendar(id) {
   if (!parada) return;
 
   paradaAgendandoId = id;
+  tituloModalAgendarEl.textContent = forzarReprogramado
+    ? "Reprogramar fecha y hora"
+    : "Agendar fecha y hora";
   subtituloAgendarEl.textContent = `${parada.cliente} · ${parada.sector}`;
+  agendaFechaEl.value = parada.fecha || obtenerFechaHoyISO();
 
   if (parada.hora) {
-    const match = parada.hora.match(/^(\d{1,2}:\d{2})\s*(AM|PM)$/i);
+    ajustarHoraAlSelector(agendaHoraSelectEl, parada.hora);
+    const match = parada.hora.match(/^(?:\d{1,2}:\d{2})\s*(AM|PM)$/i);
     if (match) {
-      agendaHora12El.value = match[1];
       agendaPeriodoAmPmEl.value = match[2].toUpperCase();
-    } else {
-      agendaHora12El.value = parada.hora;
     }
   } else {
-    agendaHora12El.value = "";
+    agendaHoraSelectEl.value = "";
     agendaPeriodoAmPmEl.value = new Date().getHours() >= 12 ? "PM" : "AM";
   }
 
-  agendaMarcarReprogramadoEl.checked = parada.estado !== "Completado";
+  agendaMarcarReprogramadoEl.checked = forzarReprogramado || parada.estado !== "Completado";
   modalAgendarEl.classList.remove("hidden");
-  agendaHora12El.focus();
+  agendaFechaEl.focus();
 }
 
 function cerrarModalAgendar() {
@@ -244,14 +300,16 @@ function actualizarRecordatorioYTitulo() {
     return;
   }
 
-  const tieneAnteriores = pendientes.some((p) => {
-    if (!p.creadoEn) return false;
-    return new Date(p.creadoEn).toDateString() !== new Date().toDateString();
-  });
+  const futuras = pendientes.filter((p) => esCitaFutura(p));
+  const atrasadasOHoy = pendientes.filter((p) => !esCitaFutura(p));
 
-  avisoTituloEl.textContent = tieneAnteriores
-    ? `Tienes ${cantidadActivas} parada(s) pendiente(s) de días anteriores.`
-    : `Tienes ${cantidadActivas} parada(s) activa(s) en tu ruta.`;
+  if (atrasadasOHoy.length > 0 && futuras.length > 0) {
+    avisoTituloEl.textContent = `Tienes ${atrasadasOHoy.length} parada(s) pendiente(s) y ${futuras.length} cita(s) próxima(s).`;
+  } else if (futuras.length > 0) {
+    avisoTituloEl.textContent = `Tienes ${futuras.length} cita(s) agendada(s) para próximos días.`;
+  } else {
+    avisoTituloEl.textContent = `Tienes ${atrasadasOHoy.length} parada(s) pendiente(s) en tu ruta.`;
+  }
 
   avisoDetalleEl.textContent =
     "Quedan guardadas automáticamente en tu navegador para que no pierdas ningún trabajo ni cobro.";
@@ -278,10 +336,25 @@ function siguienteEstado(estadoActual) {
 }
 
 function cambiarEstado(id) {
+  const paradaActual = paradas.find((p) => p.id === id);
+  if (!paradaActual) return;
+
+  const nuevoEstado = siguienteEstado(paradaActual.estado);
+
+  if (nuevoEstado === "Reprogramado") {
+    if (estadoLicencia.esDemo) {
+      avisoLimiteDemoEl.classList.remove("hidden");
+      avisoLimiteDemoEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      alert("Reprogramar con nueva fecha y hora está disponible en la Versión Completa de pago único.");
+      return;
+    }
+    abrirModalAgendar(id, true);
+    return;
+  }
+
   const ahoraIso = new Date().toISOString();
   paradas = paradas.map((p) => {
     if (p.id !== id) return p;
-    const nuevoEstado = siguienteEstado(p.estado);
     const completadoEn =
       !estadoLicencia.esDemo && nuevoEstado === "Completado"
         ? p.completadoEn || ahoraIso
@@ -334,16 +407,26 @@ function activarFiltro(nuevoFiltro) {
   renderLista();
 }
 
+function obtenerParadasFiltradas() {
+  if (filtroActual === "TODAS") return paradas;
+  if (filtroActual === "HOY") {
+    return paradas.filter((p) => esCitaDeHoy(p) && p.estado !== "Completado");
+  }
+  if (filtroActual === "PROXIMAS") {
+    return paradas.filter(
+      (p) => p.estado !== "Completado" && (esCitaFutura(p) || p.estado === "Reprogramado" || p.estado === "Pendiente")
+    );
+  }
+  return paradas.filter((p) => p.estado === filtroActual);
+}
+
 function renderLista() {
-  const filtradas =
-    filtroActual === "TODAS"
-      ? paradas
-      : paradas.filter((p) => p.estado === filtroActual);
+  const filtradas = obtenerParadasFiltradas();
 
   if (filtradas.length === 0) {
     listaParadasEl.innerHTML = `
       <div class="empty-state">
-        No hay paradas en este filtro todavía. Agrega una a la izquierda para armar tu ruta.
+        No hay paradas o citas en este filtro todavía. Agrega una a la izquierda para armar tu ruta.
       </div>
     `;
     return;
@@ -355,10 +438,13 @@ function renderLista() {
       const telLimpio = limpiarTelefono(p.telefono);
       const urlWhatsApp = telLimpio
         ? `https://wa.me/${telLimpio}?text=${encodeURIComponent(
-            `Hola ${p.cliente}, le saludo de servicio técnico. Voy en camino/atención para: ${p.servicio}.`
+            `Hola ${p.cliente}, le saludo de servicio técnico. Le escribo por su visita de: ${p.servicio}${
+              p.fecha ? ` (${formatearFechaCorta(p.fecha)})` : ""
+            }${p.hora ? ` a las ${p.hora}` : ""}.`
           )}`
         : "";
 
+      const fechaTexto = p.fecha ? ` · 📅 ${escaparHTML(formatearFechaCorta(p.fecha))}` : "";
       const horaCierreTexto =
         !estadoLicencia.esDemo && p.estado === "Completado" && p.completadoEn
           ? ` · ✅ Cerrada ${formatearHoraCorta(p.completadoEn)}`
@@ -371,6 +457,7 @@ function renderLista() {
               <h3 class="stop-title">#${indexReal + 1} · ${escaparHTML(p.cliente)}</h3>
               <div class="stop-meta">
                 📍 ${escaparHTML(p.sector)} · 🛠️ ${escaparHTML(p.servicio)}
+                ${fechaTexto}
                 ${p.hora ? ` · 🕒 ${escaparHTML(p.hora)}` : ""}
                 ${Number(p.monto) > 0 ? ` · 💵 ${formatearMonto(p.monto)}` : ""}
                 ${horaCierreTexto}
@@ -395,9 +482,9 @@ function renderLista() {
               data-tooltip="${
                 estadoLicencia.esDemo
                   ? "Solo en Versión Completa"
-                  : "Programa la hora de la parada"
+                  : "Programa la fecha y hora de la parada"
               }"
-              onclick="abrirModalAgendar('${p.id}')"
+              onclick="abrirModalAgendar('${p.id}', false)"
             >
               ${estadoLicencia.esDemo ? "🔒 Agendar (PRO)" : "🗓️ Agendar"}
             </button>
@@ -476,8 +563,9 @@ formAgendarEl.addEventListener("submit", (e) => {
   e.preventDefault();
   if (!paradaAgendandoId || estadoLicencia.esDemo) return;
 
-  const nuevaHora = formatearHoraAmPm(
-    agendaHora12El.value,
+  const nuevaFecha = agendaFechaEl.value || obtenerFechaHoyISO();
+  const nuevaHora = construirHoraSeleccionada(
+    agendaHoraSelectEl.value,
     agendaPeriodoAmPmEl.value
   );
   const ahoraIso = new Date().toISOString();
@@ -486,8 +574,10 @@ formAgendarEl.addEventListener("submit", (e) => {
     if (p.id !== paradaAgendandoId) return p;
     return {
       ...p,
+      fecha: nuevaFecha,
       hora: nuevaHora,
       estado: agendaMarcarReprogramadoEl.checked ? "Reprogramado" : p.estado,
+      completadoEn: agendaMarcarReprogramadoEl.checked ? "" : p.completadoEn,
       actualizadoEn: ahoraIso
     };
   });
@@ -517,8 +607,9 @@ formParadaEl.addEventListener("submit", (e) => {
     return;
   }
 
-  const horaFormateada = formatearHoraAmPm(
-    formParadaEl.hora12.value,
+  const fechaElegida = formParadaEl.fechaProgramada.value || obtenerFechaHoyISO();
+  const horaFormateada = construirHoraSeleccionada(
+    formParadaEl.horaSelect.value,
     formParadaEl.periodoAmPm.value
   );
 
@@ -529,6 +620,7 @@ formParadaEl.addEventListener("submit", (e) => {
     monto: parseFloat(formParadaEl.monto.value) || 0,
     sector: formParadaEl.sector.value.trim(),
     servicio: formParadaEl.servicio.value.trim(),
+    fecha: fechaElegida,
     hora: horaFormateada,
     nota: formParadaEl.nota.value.trim(),
     estado: "Pendiente",
@@ -543,7 +635,7 @@ formParadaEl.addEventListener("submit", (e) => {
   paradas.push(nueva);
   guardarParadas();
   formParadaEl.reset();
-  sincronizarPeriodoPorHoraActual();
+  sincronizarFechaYPeriodoPorDefecto();
   formParadaEl.cliente.focus();
   render();
 });
@@ -555,7 +647,7 @@ filtrosEl.addEventListener("click", (e) => {
 });
 
 btnVerPendientesEl.addEventListener("click", () => {
-  activarFiltro("Pendiente");
+  activarFiltro("PROXIMAS");
   listaParadasEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
 
@@ -575,9 +667,19 @@ btnLimpiarCompletadasEl.addEventListener("click", () => {
 
 btnNuevaJornadaEl.addEventListener("click", () => {
   if (paradas.length === 0) return;
-  const confirmar = confirm("¿Iniciar nueva jornada y limpiar todas las paradas guardadas?");
+
+  const futurasCount = paradas.filter((p) => p.estado !== "Completado" && esCitaFutura(p)).length;
+  const pendientesCount = paradas.filter((p) => p.estado !== "Completado" && !esCitaFutura(p)).length;
+
+  const mensajeConfirmacion =
+    futurasCount > 0 || pendientesCount > 0
+      ? `¿Iniciar nueva jornada? Se quitarán las completadas y se conservarán ${pendientesCount} pendiente(s) y ${futurasCount} cita(s) futura(s).`
+      : "¿Iniciar nueva jornada y limpiar las paradas completadas?";
+
+  const confirmar = confirm(mensajeConfirmacion);
   if (!confirmar) return;
-  paradas = [];
+
+  paradas = paradas.filter((p) => p.estado !== "Completado");
   guardarParadas();
   render();
 });
@@ -594,7 +696,8 @@ btnReporteWhatsAppEl.addEventListener("click", () => {
       !estadoLicencia.esDemo && p.estado === "Completado" && p.completadoEn
         ? ` [Cerrada ${formatearHoraCorta(p.completadoEn)}]`
         : "";
-    return `${i + 1}. [${p.estado}] ${p.cliente} (${p.sector}) - ${p.servicio}${
+    const fechaItem = p.fecha ? ` [${formatearFechaCorta(p.fecha)}]` : "";
+    return `${i + 1}. [${p.estado}] ${p.cliente} (${p.sector}) - ${p.servicio}${fechaItem}${
       p.hora ? ` [${p.hora}]` : ""
     }${Number(p.monto) > 0 ? ` [${formatearMonto(p.monto)}]` : ""}${cierre}`;
   });
@@ -618,5 +721,5 @@ window.eliminarParada = eliminarParada;
 window.abrirModalAgendar = abrirModalAgendar;
 
 configurarModoEdicion();
-sincronizarPeriodoPorHoraActual();
+sincronizarFechaYPeriodoPorDefecto();
 render();

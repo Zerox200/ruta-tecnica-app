@@ -19,7 +19,7 @@
           id="btnVerPendientes"
           type="button"
           class="btn btn-sm btn-primary"
-          data-tooltip="Muestra solo las paradas pendientes"
+          data-tooltip="Muestra las paradas pendientes o próximas"
         >
           Ver pendientes
         </button>
@@ -71,7 +71,7 @@
             <h1>Ruta Técnica App</h1>
             <span id="badgeEdicion" class="edition-badge">DEMO</span>
           </div>
-          <p class="subtitle">Organiza tus visitas en campo, cambia estados en 1 toque y envía tu reporte por WhatsApp.</p>
+          <p class="subtitle">Organiza tus visitas de hoy y citas futuras, cambia estados en 1 toque y envía tu reporte por WhatsApp.</p>
         </div>
       </div>
 
@@ -108,7 +108,7 @@
           id="btnNuevaJornada"
           type="button"
           class="btn btn-ghost hidden"
-          data-tooltip="Limpia todo para iniciar una nueva jornada"
+          data-tooltip="Cierra las completadas de hoy y conserva pendientes y citas futuras"
         >
           Nueva jornada
         </button>
@@ -118,7 +118,7 @@
     <!-- Nota amable de versión demo (sin bloquear uso normal) -->
     <section id="notaDemoAmable" class="demo-note" aria-label="Información de versión">
       <span>
-        Estás probando la <strong>Demo</strong> (hasta 6 paradas guardadas). Para rutas ilimitadas, registro de hora de cierre y licencia personal, obtén la <strong>Versión Completa</strong> de pago único.
+        Estás probando la <strong>Demo</strong> (hasta 6 paradas guardadas). Para rutas ilimitadas, agenda con fecha y hora, reprogramación y licencia personal, obtén la <strong>Versión Completa</strong> de pago único.
       </span>
       <a href="https://zerox200.github.io/programador-web/" target="_blank" rel="noopener noreferrer">
         Ver Versión Completa →
@@ -166,7 +166,7 @@
     <main class="main-grid">
       <!-- Alta rápida de parada -->
       <section class="panel">
-        <h2>Nueva parada técnica</h2>
+        <h2>Nueva parada o cita</h2>
         <form id="formParada" class="form-grid">
           <div class="field">
             <label for="cliente">Cliente / Negocio *</label>
@@ -194,21 +194,46 @@
             <input id="servicio" name="servicio" type="text" placeholder="Ej. Revisión eléctrica / compresor" required />
           </div>
 
-          <div class="field">
-            <label for="hora12">Hora programada</label>
-            <div class="time-ampm-row">
-              <input
-                id="hora12"
-                name="hora12"
-                type="text"
-                inputmode="numeric"
-                placeholder="Ej. 10:30 o 2"
-                aria-label="Hora"
-              />
-              <select id="periodoAmPm" name="periodoAmPm" aria-label="AM o PM">
-                <option value="AM">AM</option>
-                <option value="PM">PM</option>
-              </select>
+          <div class="field-row">
+            <div class="field">
+              <label for="fechaProgramada">Fecha programada</label>
+              <input id="fechaProgramada" name="fechaProgramada" type="date" />
+            </div>
+            <div class="field">
+              <label for="horaSelect">Hora programada</label>
+              <div class="time-ampm-row">
+                <select id="horaSelect" name="horaSelect" aria-label="Seleccionar hora">
+                  <option value="">-- Hora --</option>
+                  <option value="1:00">1:00</option>
+                  <option value="1:30">1:30</option>
+                  <option value="2:00">2:00</option>
+                  <option value="2:30">2:30</option>
+                  <option value="3:00">3:00</option>
+                  <option value="3:30">3:30</option>
+                  <option value="4:00">4:00</option>
+                  <option value="4:30">4:30</option>
+                  <option value="5:00">5:00</option>
+                  <option value="5:30">5:30</option>
+                  <option value="6:00">6:00</option>
+                  <option value="6:30">6:30</option>
+                  <option value="7:00">7:00</option>
+                  <option value="7:30">7:30</option>
+                  <option value="8:00">8:00</option>
+                  <option value="8:30">8:30</option>
+                  <option value="9:00">9:00</option>
+                  <option value="9:30">9:30</option>
+                  <option value="10:00">10:00</option>
+                  <option value="10:30">10:30</option>
+                  <option value="11:00">11:00</option>
+                  <option value="11:30">11:30</option>
+                  <option value="12:00">12:00</option>
+                  <option value="12:30">12:30</option>
+                </select>
+                <select id="periodoAmPm" name="periodoAmPm" aria-label="AM o PM">
+                  <option value="AM">AM</option>
+                  <option value="PM">PM</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -220,7 +245,7 @@
           <button
             type="submit"
             class="btn btn-primary btn-full"
-            data-tooltip="Guarda la parada en tu ruta"
+            data-tooltip="Guarda la parada en tu ruta o agenda"
           >
             + Agregar parada a la ruta
           </button>
@@ -230,12 +255,12 @@
       <!-- Lista y filtros de paradas -->
       <section class="panel">
         <div class="panel-header">
-          <h2>Paradas de hoy</h2>
+          <h2>Paradas y citas</h2>
           <div id="filtrosEstado" class="filters">
             <button type="button" class="chip active" data-filter="TODAS">Todas</button>
-            <button type="button" class="chip" data-filter="Pendiente">Pendientes</button>
+            <button type="button" class="chip" data-filter="HOY">Hoy</button>
+            <button type="button" class="chip" data-filter="PROXIMAS">Próximas / Pendientes</button>
             <button type="button" class="chip" data-filter="En ruta">En ruta</button>
-            <button type="button" class="chip" data-filter="Reprogramado">Reprogramadas</button>
             <button type="button" class="chip" data-filter="Completado">Completadas</button>
           </div>
         </div>
@@ -302,11 +327,11 @@
     </div>
   </div>
 
-  <!-- Modal para Agendar hora de parada (solo Versión Completa) -->
+  <!-- Modal para Agendar / Reprogramar fecha y hora de parada (solo Versión Completa) -->
   <div id="modalAgendar" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tituloModalAgendar">
     <div class="modal-card">
       <div class="modal-header">
-        <strong id="tituloModalAgendar">Agendar parada</strong>
+        <strong id="tituloModalAgendar">Agendar fecha y hora</strong>
         <button id="btnCerrarModalAgendar" type="button" class="btn btn-sm btn-ghost" aria-label="Cerrar ventana de agendar">
           ✕
         </button>
@@ -314,17 +339,39 @@
       <form id="formAgendar" class="modal-body-form">
         <p id="subtituloAgendar" class="modal-subtext"></p>
         <div class="field">
-          <label for="agendaHora12">Hora agendada</label>
+          <label for="agendaFecha">Fecha programada</label>
+          <input id="agendaFecha" name="agendaFecha" type="date" required />
+        </div>
+        <div class="field">
+          <label for="agendaHoraSelect">Hora agendada</label>
           <div class="time-ampm-row">
-            <input
-              id="agendaHora12"
-              name="agendaHora12"
-              type="text"
-              inputmode="numeric"
-              placeholder="Ej. 9:30 o 4"
-              aria-label="Hora agendada"
-              required
-            />
+            <select id="agendaHoraSelect" name="agendaHoraSelect" aria-label="Seleccionar hora agendada" required>
+              <option value="">-- Hora --</option>
+              <option value="1:00">1:00</option>
+              <option value="1:30">1:30</option>
+              <option value="2:00">2:00</option>
+              <option value="2:30">2:30</option>
+              <option value="3:00">3:00</option>
+              <option value="3:30">3:30</option>
+              <option value="4:00">4:00</option>
+              <option value="4:30">4:30</option>
+              <option value="5:00">5:00</option>
+              <option value="5:30">5:30</option>
+              <option value="6:00">6:00</option>
+              <option value="6:30">6:30</option>
+              <option value="7:00">7:00</option>
+              <option value="7:30">7:30</option>
+              <option value="8:00">8:00</option>
+              <option value="8:30">8:30</option>
+              <option value="9:00">9:00</option>
+              <option value="9:30">9:30</option>
+              <option value="10:00">10:00</option>
+              <option value="10:30">10:30</option>
+              <option value="11:00">11:00</option>
+              <option value="11:30">11:30</option>
+              <option value="12:00">12:00</option>
+              <option value="12:30">12:30</option>
+            </select>
             <select id="agendaPeriodoAmPm" name="agendaPeriodoAmPm" aria-label="AM o PM">
               <option value="AM">AM</option>
               <option value="PM">PM</option>
@@ -333,14 +380,14 @@
         </div>
         <label class="checkbox-inline">
           <input id="agendaMarcarReprogramado" type="checkbox" checked />
-          <span>Cambiar estado a <strong>Reprogramado</strong></span>
+          <span>Marcar estado como <strong>Reprogramado</strong></span>
         </label>
         <div class="modal-actions-row">
           <button type="button" id="btnCancelarAgendar" class="btn btn-ghost btn-sm">
             Cancelar
           </button>
           <button type="submit" class="btn btn-primary btn-sm">
-            Guardar agenda
+            Guardar fecha y hora
           </button>
         </div>
       </form>
