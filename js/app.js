@@ -253,47 +253,58 @@ function cerrarModalLogo() {
 
 function abrirModalAgendar(id) {
   const parada = paradas.find((p) => p.id === id);
-  if (!parada || !modalAgendarEl) return;
+  if (!parada) return;
+
+  const modalEl = document.getElementById("modalAgendar");
+  const subEl = document.getElementById("subtituloAgendar");
+  const fechaEl = document.getElementById("agendaFecha");
+  const horaEl = document.getElementById("agendaHoraSelect");
+  const perEl = document.getElementById("agendaPeriodoAmPm");
 
   paradaAgendandoId = id;
-  if (tituloModalAgendarEl) {
-    tituloModalAgendarEl.textContent = "Agendar fecha y hora";
+  if (subEl) {
+    subEl.textContent = `${parada.cliente} · ${parada.sector}`;
   }
-  if (subtituloAgendarEl) {
-    subtituloAgendarEl.textContent = `${parada.cliente} · ${parada.sector}`;
+  if (fechaEl) {
+    fechaEl.value = parada.fecha || obtenerFechaHoyISO();
   }
-  if (agendaFechaEl) {
-    agendaFechaEl.value = parada.fecha || obtenerFechaHoyISO();
-  }
-
-  if (agendaHoraSelectEl) {
+  if (horaEl) {
     if (parada.hora) {
-      ajustarHoraAlSelector(agendaHoraSelectEl, parada.hora);
+      ajustarHoraAlSelector(horaEl, parada.hora);
       const match = parada.hora.match(/^(?:\d{1,2}:\d{2})\s*(AM|PM)$/i);
-      if (match && agendaPeriodoAmPmEl) {
-        agendaPeriodoAmPmEl.value = match[2].toUpperCase();
+      if (match && perEl) {
+        perEl.value = match[2].toUpperCase();
       }
     } else {
-      agendaHoraSelectEl.value = "9:00";
-      if (agendaPeriodoAmPmEl) {
-        agendaPeriodoAmPmEl.value = new Date().getHours() >= 12 ? "PM" : "AM";
+      horaEl.value = "9:00";
+      if (perEl) {
+        perEl.value = new Date().getHours() >= 12 ? "PM" : "AM";
       }
     }
   }
 
-  modalAgendarEl.style.display = "";
-  modalAgendarEl.classList.remove("hidden");
-  if (agendaFechaEl) {
-    agendaFechaEl.focus();
+  if (modalEl) {
+    modalEl.classList.remove("hidden");
+    modalEl.style.display = "flex";
+    modalEl.style.opacity = "1";
+    modalEl.style.visibility = "visible";
+    modalEl.style.zIndex = "9999";
+  }
+  if (fechaEl) {
+    fechaEl.focus();
   }
 }
 
 function cerrarModalAgendar() {
   paradaAgendandoId = null;
-  if (modalAgendarEl) {
-    modalAgendarEl.classList.add("hidden");
+  const modalEl = document.getElementById("modalAgendar");
+  if (modalEl) {
+    modalEl.classList.add("hidden");
+    modalEl.style.display = "none";
   }
 }
+
+
 
 function actualizarRecordatorioYTitulo() {
   const pendientes = paradas.filter((p) => p.estado !== "Completado");
@@ -451,7 +462,7 @@ function renderLista() {
           : "";
 
       return `
-        <article class="stop-card">
+        <article class="stop-card" data-id="${escaparHTML(p.id)}">
           <div class="stop-top">
             <div>
               <h3 class="stop-title">#${indexReal + 1} · ${escaparHTML(p.cliente)}</h3>
@@ -474,16 +485,18 @@ function renderLista() {
                   <button
                     type="button"
                     class="btn btn-primary btn-sm"
+                    data-action="estado"
+                    data-id="${escaparHTML(p.id)}"
                     data-tooltip="Pasa a ${escaparHTML(siguienteEstado(p.estado))}"
-                    onclick="cambiarEstado('${p.id}')"
                   >
                     Cambiar estado (${escaparHTML(siguienteEstado(p.estado))})
                   </button>
                   <button
                     type="button"
                     class="btn btn-ghost btn-sm"
+                    data-action="agendar"
+                    data-id="${escaparHTML(p.id)}"
                     data-tooltip="Programa la fecha y hora de la parada"
-                    onclick="abrirModalAgendar('${p.id}')"
                   >
                     🗓️ Agendar
                   </button>
@@ -496,15 +509,17 @@ function renderLista() {
                   <button
                     type="button"
                     class="btn btn-ghost btn-sm"
+                    data-action="subir"
+                    data-index="${indexReal}"
                     data-tooltip="Sube la parada en la ruta"
-                    onclick="moverParada(${indexReal}, -1)"
                     ${indexReal === 0 ? "disabled" : ""}
                   >↑ Subir</button>
                   <button
                     type="button"
                     class="btn btn-ghost btn-sm"
+                    data-action="bajar"
+                    data-index="${indexReal}"
                     data-tooltip="Baja la parada en la ruta"
-                    onclick="moverParada(${indexReal}, 1)"
                     ${indexReal === paradas.length - 1 ? "disabled" : ""}
                   >↓ Bajar</button>
                 `
@@ -518,8 +533,9 @@ function renderLista() {
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-danger-outline"
+              data-action="eliminar"
+              data-id="${escaparHTML(p.id)}"
               data-tooltip="Elimina esta parada"
-              onclick="eliminarParada('${p.id}')"
             >
               Eliminar
             </button>
@@ -715,6 +731,23 @@ btnReporteWhatsAppEl.addEventListener("click", () => {
   ].join("\n");
 
   window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener,noreferrer");
+});
+
+listaParadasEl.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  if (action === "agendar") {
+    abrirModalAgendar(btn.dataset.id);
+  } else if (action === "estado") {
+    cambiarEstado(btn.dataset.id);
+  } else if (action === "eliminar") {
+    eliminarParada(btn.dataset.id);
+  } else if (action === "subir") {
+    moverParada(Number(btn.dataset.index), -1);
+  } else if (action === "bajar") {
+    moverParada(Number(btn.dataset.index), 1);
+  }
 });
 
 window.cambiarEstado = cambiarEstado;
