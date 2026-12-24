@@ -386,9 +386,11 @@ function abrirModalAgendar(id) {
   if (horaEl) {
     if (parada.hora) {
       ajustarHoraAlSelector(horaEl, parada.hora);
-      const match = parada.hora.match(/^(?:\d{1,2}:\d{2})\s*(AM|PM)$/i);
-      if (match && perEl) {
-        perEl.value = match[2].toUpperCase();
+      const match = String(parada.hora).match(/^(?:\d{1,2}:\d{2})\s*(AM|PM)$/i);
+      if (match && match[2] && perEl) {
+        perEl.value = String(match[2]).toUpperCase();
+      } else if (perEl) {
+        perEl.value = /pm/i.test(String(parada.hora)) ? "PM" : "AM";
       }
     } else {
       horaEl.value = "9:00";
