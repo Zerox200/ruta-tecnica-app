@@ -629,6 +629,10 @@ function cambiarEstado(id) {
   });
   guardarParadas();
   render();
+
+  if (nuevoEstado === "Completado" && estadoLicencia && !estadoLicencia.esDemo) {
+    abrirModalCobro(id);
+  }
 }
 
 function asegurarModalCobro() {
@@ -726,14 +730,28 @@ function asegurarModalCobro() {
     const metodo = box.querySelector("#zx2MetodoPago").value;
     const saldo = Math.max(0, acordado - abonado);
 
+    let montoFinalAjustado = acordado;
+    let abonadoFinalAjustado = abonado;
+    let saldoFinalAjustado = saldo;
+
+    // Si se cierra el trabajo ("Al finalizar") y lo cobrado es menor al estimado inicial,
+    // ajustamos el monto final al cobrado real para no inflar las cuentas del día con un estimado que no se cobró.
+    if (momento === "Al finalizar" && abonado > 0 && abonado < acordado) {
+      montoFinalAjustado = abonado;
+      saldoFinalAjustado = 0;
+    } else if (abonado > acordado && acordado > 0) {
+      montoFinalAjustado = abonado;
+      saldoFinalAjustado = 0;
+    }
+
     paradas = paradas.map((raw) => {
       const p = normalizarParada(raw);
       if (p.id !== idEnEdicion) return p;
       return {
         ...p,
-        monto: acordado,
-        abonado,
-        saldo,
+        monto: montoFinalAjustado,
+        abonado: abonadoFinalAjustado,
+        saldo: saldoFinalAjustado,
         momentoCobro: momento,
         metodoPago: metodo,
         actualizadoEn: new Date().toISOString()
@@ -925,15 +943,21 @@ function renderLista() {
                 ? `<a class="btn btn-whatsapp btn-sm" style="text-decoration:none;" data-tooltip="Escribe por WhatsApp al cliente" href="${urlWhatsApp}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`
                 : ""
             }
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm"
-              data-action="cobro"
-              data-id="${escaparHTML(p.id)}"
-              data-tooltip="Registra anticipo, abono, método o saldo pendiente"
-            >
-              💵 Cobro / Saldo
-            </button>
+            ${
+              p.estado === "Completado" && !estadoLicencia.esDemo
+                ? `
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    data-action="cobro"
+                    data-id="${escaparHTML(p.id)}"
+                    data-tooltip="Confirma cobro final, abono o ajuste de cierre"
+                  >
+                    💵 Cobro / Saldo
+                  </button>
+                `
+                : ""
+            }
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-danger-outline"
@@ -950,7 +974,40 @@ function renderLista() {
     .join("");
 }
 
+function asegurarCampoAnticipoEnFormulario() {
+  if (!formParadaEl || estadoLicencia.esDemo) {
+    const existing = document.getElementById("zx2AnticipoWrapper");
+    if (existing) existing.style.display = "none";
+    return;
+  }
+
+  let wrap = document.getElementById("zx2AnticipoWrapper");
+  if (!wrap && labelMontoInputEl && labelMontoInputEl.parentElement) {
+    wrap = document.createElement("div");
+    wrap.id = "zx2AnticipoWrapper";
+    wrap.style.cssText = "display:flex;gap:8px;align-items:flex-end;margin-top:6px;flex-wrap:wrap;";
+    wrap.innerHTML = `
+      <div style="flex:1;min-width:120px;">
+        <label for="zx2AnticipoInput" style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:2px;">Anticipo inicial (opcional)</label>
+        <input type="number" step="0.01" min="0" placeholder="0.00" id="zx2AnticipoInput" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:13px;" />
+      </div>
+      <div style="width:128px;">
+        <label for="zx2MetodoAnticipoInput" style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:2px;">Método</label>
+        <select id="zx2MetodoAnticipoInput" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:13px;">
+          <option value="Efectivo">Efectivo</option>
+          <option value="Transferencia">Transferencia</option>
+        </select>
+      </div>
+    `;
+    labelMontoInputEl.parentElement.appendChild(wrap);
+  }
+  if (wrap) {
+    wrap.style.display = "flex";
+  }
+}
+
 function render() {
+  asegurarCampoAnticipoEnFormulario();
   actualizarResumen();
   actualizarRecordatorioYTitulo();
   renderLista();
@@ -1035,11 +1092,26 @@ formParadaEl.addEventListener("submit", (e) => {
     formParadaEl.periodoAmPm.value
   );
 
+  const montoInicial = Math.max(0, parseFloat(formParadaEl.monto.value) || 0);
+  const anticipoInput = document.getElementById("zx2AnticipoInput");
+  const metodoAnticipoSel = document.getElementById("zx2MetodoAnticipoInput");
+  const anticipoRaw = (!estadoLicencia.esDemo && anticipoInput)
+    ? Math.max(0, parseFloat(anticipoInput.value) || 0)
+    : 0;
+  const anticipoAplicado = Math.min(montoInicial > 0 ? montoInicial : anticipoRaw, anticipoRaw);
+  const saldoInicial = Math.max(0, montoInicial - anticipoAplicado);
+  const momentoInicial = anticipoAplicado > 0 ? "Anticipado" : "Pendiente";
+  const metodoInicial = metodoAnticipoSel ? metodoAnticipoSel.value : "Efectivo";
+
   const nueva = {
     id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
     cliente: formParadaEl.cliente.value.trim(),
     telefono: formParadaEl.telefono.value.trim(),
-    monto: parseFloat(formParadaEl.monto.value) || 0,
+    monto: montoInicial,
+    abonado: anticipoAplicado,
+    saldo: saldoInicial,
+    momentoCobro: momentoInicial,
+    metodoPago: metodoInicial,
     sector: formParadaEl.sector.value.trim(),
     servicio: formParadaEl.servicio.value.trim(),
     fecha: fechaElegida,
