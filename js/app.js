@@ -688,6 +688,14 @@ function asegurarModalCobro() {
           </select>
         </div>
       </div>
+      <div style="margin-bottom:10px;">
+        <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Cierre de saldo al completar</label>
+        <select id="zx2CierreSaldoModo" style="width:100%;padding:7px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
+          <option value="respetar">Respetar cobrado y dejar saldo pendiente si falta</option>
+          <option value="liquidar">Marcar cobrado completo hoy (saldo $0)</option>
+          <option value="ajustar_cierre">Ajustar monto final al cobrado al finalizar (saldo $0)</option>
+        </select>
+      </div>
       <div id="zx2SaldoPreview" style="font-size:12px;color:#fbbf24;margin-bottom:12px;"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" id="zx2CancelarCobroBtn" style="background:#334155;color:#f8fafc;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;">Cancelar</button>
@@ -707,11 +715,17 @@ function asegurarModalCobro() {
   const recalcularVista = () => {
     const acordado = Math.max(0, parseFloat(box.querySelector("#zx2MontoAcordado").value) || 0);
     const abonado = Math.max(0, parseFloat(box.querySelector("#zx2MontoAbonado").value) || 0);
-    const saldo = Math.max(0, acordado - abonado);
+    const modoCierre = box.querySelector("#zx2CierreSaldoModo").value;
+
+    let saldo = Math.max(0, acordado - abonado);
+    if (modoCierre === "liquidar" || modoCierre === "ajustar_cierre") {
+      saldo = 0;
+    }
+
     box.querySelector("#zx2SaldoPreview").textContent =
       saldo > 0
-        ? `Saldo pendiente por cobrar: ${formatearMonto(saldo)}`
-        : "Pagado en su totalidad (sin saldo pendiente)";
+        ? `Quedará saldo pendiente por cobrar: ${formatearMonto(saldo)} (de ${formatearMonto(acordado)})`
+        : "Sin saldo pendiente al cierre";
   };
 
   box.addEventListener("click", (ev) => {
@@ -721,6 +735,7 @@ function asegurarModalCobro() {
   box.querySelector("#zx2CancelarCobroBtn").addEventListener("click", cerrar);
   box.querySelector("#zx2MontoAcordado").addEventListener("input", recalcularVista);
   box.querySelector("#zx2MontoAbonado").addEventListener("input", recalcularVista);
+  box.querySelector("#zx2CierreSaldoModo").addEventListener("change", recalcularVista);
 
   box.querySelector("#zx2GuardarCobroBtn").addEventListener("click", () => {
     if (!idEnEdicion) return;
@@ -728,15 +743,16 @@ function asegurarModalCobro() {
     const abonado = Math.max(0, parseFloat(box.querySelector("#zx2MontoAbonado").value) || 0);
     const momento = box.querySelector("#zx2MomentoPago").value;
     const metodo = box.querySelector("#zx2MetodoPago").value;
-    const saldo = Math.max(0, acordado - abonado);
+    const modoCierre = box.querySelector("#zx2CierreSaldoModo").value;
 
     let montoFinalAjustado = acordado;
     let abonadoFinalAjustado = abonado;
-    let saldoFinalAjustado = saldo;
+    let saldoFinalAjustado = Math.max(0, acordado - abonado);
 
-    // Si se cierra el trabajo ("Al finalizar") y lo cobrado es menor al estimado inicial,
-    // ajustamos el monto final al cobrado real para no inflar las cuentas del día con un estimado que no se cobró.
-    if (momento === "Al finalizar" && abonado > 0 && abonado < acordado) {
+    if (modoCierre === "liquidar") {
+      abonadoFinalAjustado = acordado;
+      saldoFinalAjustado = 0;
+    } else if (modoCierre === "ajustar_cierre" && abonado > 0 && abonado < acordado) {
       montoFinalAjustado = abonado;
       saldoFinalAjustado = 0;
     } else if (abonado > acordado && acordado > 0) {
@@ -773,6 +789,11 @@ function asegurarModalCobro() {
     box.querySelector("#zx2MontoAbonado").value = p.abonado;
     box.querySelector("#zx2MomentoPago").value = p.momentoCobro || "Al finalizar";
     box.querySelector("#zx2MetodoPago").value = p.metodoPago || "Efectivo";
+    const saldoActual = Math.max(0, (Number(p.monto) || 0) - (Number(p.abonado) || 0));
+    const cierreSel = box.querySelector("#zx2CierreSaldoModo");
+    if (cierreSel) {
+      cierreSel.value = saldoActual > 0 ? "respetar" : "respetar";
+    }
     recalcularVista();
     box.style.display = "flex";
   };
@@ -985,24 +1006,42 @@ function asegurarCampoAnticipoEnFormulario() {
   if (!wrap && labelMontoInputEl && labelMontoInputEl.parentElement) {
     wrap = document.createElement("div");
     wrap.id = "zx2AnticipoWrapper";
-    wrap.style.cssText = "display:flex;gap:8px;align-items:flex-end;margin-top:6px;flex-wrap:wrap;";
+    wrap.style.cssText = "margin-top:6px;";
     wrap.innerHTML = `
-      <div style="flex:1;min-width:120px;">
-        <label for="zx2AnticipoInput" style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:2px;">Anticipo inicial (opcional)</label>
-        <input type="number" step="0.01" min="0" placeholder="0.00" id="zx2AnticipoInput" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:13px;" />
-      </div>
-      <div style="width:128px;">
-        <label for="zx2MetodoAnticipoInput" style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:2px;">Método</label>
-        <select id="zx2MetodoAnticipoInput" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:13px;">
-          <option value="Efectivo">Efectivo</option>
-          <option value="Transferencia">Transferencia</option>
-        </select>
+      <button type="button" id="zx2ToggleAnticipoBtn" aria-expanded="false" style="background:transparent;color:#94a3b8;border:1px dashed #334155;border-radius:7px;padding:4px 8px;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+        <span id="zx2FlechaAnticipo">▾</span>
+        <span>Anticipo inicial (opcional)</span>
+      </button>
+      <div id="zx2CamposAnticipoBody" style="display:none;gap:8px;align-items:flex-end;margin-top:6px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:120px;">
+          <label for="zx2AnticipoInput" style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:2px;">Monto anticipo</label>
+          <input type="number" step="0.01" min="0" placeholder="0.00" id="zx2AnticipoInput" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:13px;" />
+        </div>
+        <div style="width:128px;">
+          <label for="zx2MetodoAnticipoInput" style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:2px;">Método</label>
+          <select id="zx2MetodoAnticipoInput" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:13px;">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia">Transferencia</option>
+          </select>
+        </div>
       </div>
     `;
     labelMontoInputEl.parentElement.appendChild(wrap);
+
+    const toggleBtn = wrap.querySelector("#zx2ToggleAnticipoBtn");
+    const camposBody = wrap.querySelector("#zx2CamposAnticipoBody");
+    const flechaEl = wrap.querySelector("#zx2FlechaAnticipo");
+    toggleBtn.addEventListener("click", () => {
+      const estaAbierto = camposBody.style.display === "flex";
+      camposBody.style.display = estaAbierto ? "none" : "flex";
+      toggleBtn.setAttribute("aria-expanded", estaAbierto ? "false" : "true");
+      if (flechaEl) {
+        flechaEl.textContent = estaAbierto ? "▾" : "▴";
+      }
+    });
   }
   if (wrap) {
-    wrap.style.display = "flex";
+    wrap.style.display = "block";
   }
 }
 
