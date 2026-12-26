@@ -676,7 +676,6 @@ function asegurarModalCobro() {
             <option value="Al finalizar">Al finalizar</option>
             <option value="Anticipado">Anticipado</option>
             <option value="Abono">Abono parcial</option>
-            <option value="Pendiente">Pendiente de pago</option>
           </select>
         </div>
         <div>
@@ -688,14 +687,7 @@ function asegurarModalCobro() {
           </select>
         </div>
       </div>
-      <div style="margin-bottom:10px;">
-        <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Cierre de saldo al completar</label>
-        <select id="zx2CierreSaldoModo" style="width:100%;padding:7px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;">
-          <option value="respetar">Respetar cobrado y dejar saldo pendiente si falta</option>
-          <option value="liquidar">Marcar cobrado completo hoy (saldo $0)</option>
-          <option value="ajustar_cierre">Ajustar monto final al cobrado al finalizar (saldo $0)</option>
-        </select>
-      </div>
+
       <div id="zx2SaldoPreview" style="font-size:12px;color:#fbbf24;margin-bottom:8px;"></div>
       <div id="zx2AccionSaldoRapida" style="display:none;margin-bottom:12px;">
         <button type="button" id="zx2PagarSaldoBtn" style="background:#0f766e;color:#ffffff;border:1px solid #14b8a6;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;width:100%;"></button>
@@ -718,24 +710,17 @@ function asegurarModalCobro() {
   const recalcularVista = () => {
     const acordado = Math.max(0, parseFloat(box.querySelector("#zx2MontoAcordado").value) || 0);
     const abonado = Math.max(0, parseFloat(box.querySelector("#zx2MontoAbonado").value) || 0);
-    const modoCierre = box.querySelector("#zx2CierreSaldoModo").value;
     const accionRapidaEl = box.querySelector("#zx2AccionSaldoRapida");
     const pagarSaldoBtn = box.querySelector("#zx2PagarSaldoBtn");
 
-    let saldo = Math.max(0, acordado - abonado);
-    if (modoCierre === "liquidar" || modoCierre === "ajustar_cierre") {
-      saldo = 0;
-    }
-
-    const faltanteReal = Math.max(0, acordado - abonado);
+    const saldo = Math.max(0, acordado - abonado);
     if (accionRapidaEl && pagarSaldoBtn) {
-      if (faltanteReal > 0 && modoCierre === "respetar") {
+      if (saldo > 0) {
         accionRapidaEl.style.display = "block";
-        pagarSaldoBtn.textContent = `Cobrar saldo pendiente (${formatearMonto(faltanteReal)}) → Total cobrado: ${formatearMonto(acordado)}`;
+        pagarSaldoBtn.textContent = `Cobrar saldo pendiente (${formatearMonto(saldo)}) → Total cobrado: ${formatearMonto(acordado)}`;
         pagarSaldoBtn.onclick = () => {
           box.querySelector("#zx2MontoAbonado").value = acordado.toFixed(2);
           box.querySelector("#zx2MomentoPago").value = "Al finalizar";
-          box.querySelector("#zx2CierreSaldoModo").value = "liquidar";
           recalcularVista();
         };
       } else {
@@ -743,10 +728,14 @@ function asegurarModalCobro() {
       }
     }
 
-    box.querySelector("#zx2SaldoPreview").textContent =
-      saldo > 0
-        ? `Cobrado acumulado: ${formatearMonto(abonado)} · Saldo pendiente: ${formatearMonto(saldo)} (de ${formatearMonto(acordado)})`
-        : `Total cobrado al cierre: ${formatearMonto(modoCierre === "liquidar" ? acordado : abonado)} · Sin saldo pendiente`;
+    if (acordado === 0) {
+      box.querySelector("#zx2SaldoPreview").textContent = "Actividad de garantía / gratis ($0.00)";
+    } else {
+      box.querySelector("#zx2SaldoPreview").textContent =
+        saldo > 0
+          ? `Cobrado acumulado: ${formatearMonto(abonado)} · Saldo pendiente: ${formatearMonto(saldo)} (de ${formatearMonto(acordado)})`
+          : `Total cobrado al cierre: ${formatearMonto(abonado)} · Sin saldo pendiente`;
+    }
   };
 
   box.addEventListener("click", (ev) => {
@@ -756,7 +745,6 @@ function asegurarModalCobro() {
   box.querySelector("#zx2CancelarCobroBtn").addEventListener("click", cerrar);
   box.querySelector("#zx2MontoAcordado").addEventListener("input", recalcularVista);
   box.querySelector("#zx2MontoAbonado").addEventListener("input", recalcularVista);
-  box.querySelector("#zx2CierreSaldoModo").addEventListener("change", recalcularVista);
 
   box.querySelector("#zx2GuardarCobroBtn").addEventListener("click", () => {
     if (!idEnEdicion) return;
@@ -764,22 +752,10 @@ function asegurarModalCobro() {
     const abonado = Math.max(0, parseFloat(box.querySelector("#zx2MontoAbonado").value) || 0);
     const momento = box.querySelector("#zx2MomentoPago").value;
     const metodo = box.querySelector("#zx2MetodoPago").value;
-    const modoCierre = box.querySelector("#zx2CierreSaldoModo").value;
 
     let montoFinalAjustado = acordado;
-    let abonadoFinalAjustado = abonado;
-    let saldoFinalAjustado = Math.max(0, acordado - abonado);
-
-    if (modoCierre === "liquidar") {
-      abonadoFinalAjustado = acordado;
-      saldoFinalAjustado = 0;
-    } else if (modoCierre === "ajustar_cierre" && abonado > 0 && abonado < acordado) {
-      montoFinalAjustado = abonado;
-      saldoFinalAjustado = 0;
-    } else if (abonado > acordado && acordado > 0) {
-      montoFinalAjustado = abonado;
-      saldoFinalAjustado = 0;
-    }
+    let abonadoFinalAjustado = Math.min(acordado > 0 ? acordado : abonado, abonado);
+    let saldoFinalAjustado = Math.max(0, montoFinalAjustado - abonadoFinalAjustado);
 
     paradas = paradas.map((raw) => {
       const p = normalizarParada(raw);
@@ -810,11 +786,7 @@ function asegurarModalCobro() {
     box.querySelector("#zx2MontoAbonado").value = p.abonado;
     box.querySelector("#zx2MomentoPago").value = p.momentoCobro || "Al finalizar";
     box.querySelector("#zx2MetodoPago").value = p.metodoPago || "Efectivo";
-    const saldoActual = Math.max(0, (Number(p.monto) || 0) - (Number(p.abonado) || 0));
-    const cierreSel = box.querySelector("#zx2CierreSaldoModo");
-    if (cierreSel) {
-      cierreSel.value = saldoActual > 0 ? "respetar" : "respetar";
-    }
+
     recalcularVista();
     box.style.display = "flex";
   };
@@ -924,7 +896,26 @@ function renderLista() {
               </div>
               ${p.nota ? `<div class="stop-meta">📝 ${escaparHTML(p.nota)}</div>` : ""}
             </div>
-            <span class="status-pill status-${escaparHTML(p.estado)}">${escaparHTML(p.estado)}</span>
+            ${(() => {
+              const pNorm = normalizarParada(p);
+              const esGratis = (Number(pNorm.monto) || 0) === 0;
+              const sal = Math.max(0, (Number(pNorm.monto) || 0) - (Number(pNorm.abonado) || 0));
+              let extraStyle = "";
+              let extraLabel = pNorm.estado;
+              if (pNorm.estado === "Completado") {
+                if (esGratis) {
+                  extraStyle = "background:#065f46;color:#d1fae5;border:1px solid #10b981;";
+                  extraLabel = "Completado · Garantía";
+                } else if (sal === 0) {
+                  extraStyle = "background:#14532d;color:#bbf7d0;border:1px solid #22c55e;";
+                } else if ((Number(pNorm.abonado) || 0) > 0 && sal > 0) {
+                  extraStyle = "background:#581c87;color:#f3e8ff;border:1px solid #a855f7;";
+                } else {
+                  extraStyle = "background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;";
+                }
+              }
+              return `<span class="status-pill status-${escaparHTML(pNorm.estado)}"${extraStyle ? ` style="${extraStyle}"` : ""}>${escaparHTML(extraLabel)}</span>`;
+            })()}
           </div>
 
           <div class="stop-actions">
@@ -987,17 +978,36 @@ function renderLista() {
             }
             ${
               p.estado === "Completado" && !estadoLicencia.esDemo
-                ? `
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm"
-                    data-action="cobro"
-                    data-id="${escaparHTML(p.id)}"
-                    data-tooltip="Confirma cobro final, abono o ajuste de cierre"
-                  >
-                    💵 Cobro / Saldo
-                  </button>
-                `
+                ? (() => {
+                    const pNorm = normalizarParada(p);
+                    const pagadoTotal = (Number(pNorm.monto) || 0) > 0 && Math.max(0, (Number(pNorm.monto) || 0) - (Number(pNorm.abonado) || 0)) === 0;
+                    const esGratis = (Number(pNorm.monto) || 0) === 0;
+                    if (pagadoTotal || esGratis) {
+                      return `
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm"
+                          data-action="cobro_cerrado"
+                          data-id="${escaparHTML(p.id)}"
+                          data-tooltip="Ya está pagado al 100% (clic para corregir si hubo un error)"
+                          style="opacity:0.85;"
+                        >
+                          ${esGratis ? "🔒 Garantía / Gratis" : "🔒 Pagado"}
+                        </button>
+                      `;
+                    }
+                    return `
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm"
+                        data-action="cobro"
+                        data-id="${escaparHTML(p.id)}"
+                        data-tooltip="Confirma cobro final, abono o saldo pendiente"
+                      >
+                        💵 Cobro / Saldo
+                      </button>
+                    `;
+                  })()
                 : ""
             }
             <button
@@ -1052,14 +1062,53 @@ function asegurarCampoAnticipoEnFormulario() {
     const toggleBtn = wrap.querySelector("#zx2ToggleAnticipoBtn");
     const camposBody = wrap.querySelector("#zx2CamposAnticipoBody");
     const flechaEl = wrap.querySelector("#zx2FlechaAnticipo");
+    const inputAnticipo = wrap.querySelector("#zx2AnticipoInput");
+    const selectMetodo = wrap.querySelector("#zx2MetodoAnticipoInput");
+
+    const actualizarTextoBoton = () => {
+      const val = Math.max(0, parseFloat(inputAnticipo.value) || 0);
+      const textSpan = toggleBtn.querySelector("span:last-child");
+      if (textSpan) {
+        textSpan.textContent = val > 0
+          ? `Anticipo: ${formatearMonto(val)} (${selectMetodo.value})`
+          : "Anticipo inicial (opcional)";
+      }
+    };
+
+    const cerrarAnticipo = () => {
+      camposBody.style.display = "none";
+      toggleBtn.setAttribute("aria-expanded", "false");
+      if (flechaEl) flechaEl.textContent = "▾";
+      actualizarTextoBoton();
+    };
+
     toggleBtn.addEventListener("click", () => {
       const estaAbierto = camposBody.style.display === "flex";
-      camposBody.style.display = estaAbierto ? "none" : "flex";
-      toggleBtn.setAttribute("aria-expanded", estaAbierto ? "false" : "true");
-      if (flechaEl) {
-        flechaEl.textContent = estaAbierto ? "▾" : "▴";
+      if (estaAbierto) {
+        cerrarAnticipo();
+      } else {
+        camposBody.style.display = "flex";
+        toggleBtn.setAttribute("aria-expanded", "true");
+        if (flechaEl) flechaEl.textContent = "▴";
       }
     });
+
+    inputAnticipo.addEventListener("input", actualizarTextoBoton);
+    selectMetodo.addEventListener("change", actualizarTextoBoton);
+
+    document.addEventListener("click", (ev) => {
+      if (!wrap.contains(ev.target) && camposBody.style.display === "flex") {
+        const val = Math.max(0, parseFloat(inputAnticipo.value) || 0);
+        if (val === 0) {
+          cerrarAnticipo();
+        }
+      }
+    });
+
+    wrap._plegarYReset = () => {
+      inputAnticipo.value = "";
+      cerrarAnticipo();
+    };
   }
   if (wrap) {
     wrap.style.display = "block";
@@ -1189,6 +1238,10 @@ formParadaEl.addEventListener("submit", (e) => {
   paradas.push(nueva);
   guardarParadas();
   formParadaEl.reset();
+  const antWrap = document.getElementById("zx2AnticipoWrapper");
+  if (antWrap && typeof antWrap._plegarYReset === "function") {
+    antWrap._plegarYReset();
+  }
   sincronizarFechaYPeriodoPorDefecto();
   formParadaEl.cliente.focus();
   render();
@@ -1222,18 +1275,29 @@ btnLimpiarCompletadasEl.addEventListener("click", () => {
 btnNuevaJornadaEl.addEventListener("click", () => {
   if (paradas.length === 0) return;
 
+  const tieneDeuda = (p) => {
+    const pn = normalizarParada(p);
+    return (Number(pn.monto) || 0) > 0 && Math.max(0, (Number(pn.monto) || 0) - (Number(pn.abonado) || 0)) > 0;
+  };
+
   const futurasCount = paradas.filter((p) => p.estado !== "Completado" && esCitaFutura(p)).length;
   const pendientesCount = paradas.filter((p) => p.estado !== "Completado" && !esCitaFutura(p)).length;
+  const porCobrarCount = paradas.filter((p) => p.estado === "Completado" && tieneDeuda(p)).length;
+
+  const detalles = [];
+  if (pendientesCount > 0) detalles.push(`${pendientesCount} pendiente(s)`);
+  if (futurasCount > 0) detalles.push(`${futurasCount} cita(s) futura(s)`);
+  if (porCobrarCount > 0) detalles.push(`${porCobrarCount} por cobrar`);
 
   const mensajeConfirmacion =
-    futurasCount > 0 || pendientesCount > 0
-      ? `¿Iniciar nueva jornada? Se quitarán las completadas y se conservarán ${pendientesCount} pendiente(s) y ${futurasCount} cita(s) futura(s).`
-      : "¿Iniciar nueva jornada y limpiar las paradas completadas?";
+    detalles.length > 0
+      ? `¿Iniciar nueva jornada? Se quitarán las completadas pagadas y se conservarán ${detalles.join(", ")}.`
+      : "¿Iniciar nueva jornada y limpiar las paradas completadas pagadas?";
 
   const confirmar = confirm(mensajeConfirmacion);
   if (!confirmar) return;
 
-  paradas = paradas.filter((p) => p.estado !== "Completado");
+  paradas = paradas.filter((p) => p.estado !== "Completado" || tieneDeuda(p));
   guardarParadas();
   render();
 });
@@ -1284,6 +1348,10 @@ listaParadasEl.addEventListener("click", (e) => {
     abrirModalAgendar(btn.dataset.id);
   } else if (action === "cobro") {
     abrirModalCobro(btn.dataset.id);
+  } else if (action === "cobro_cerrado") {
+    if (confirm("Esta parada ya está cerrada/pagada al 100%. ¿Deseas abrir el registro para corregir el monto o método de pago?")) {
+      abrirModalCobro(btn.dataset.id);
+    }
   } else if (action === "estado") {
     cambiarEstado(btn.dataset.id);
   } else if (action === "eliminar") {
