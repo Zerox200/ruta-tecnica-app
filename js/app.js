@@ -1115,11 +1115,119 @@ function asegurarCampoAnticipoEnFormulario() {
   }
 }
 
+
+function asegurarBarraRespaldoJSON() {
+  if (!estadoLicencia || estadoLicencia.esDemo) {
+    const existing = document.getElementById("zx2BarraRespaldoJSON");
+    if (existing) existing.style.display = "none";
+    return;
+  }
+
+  let barra = document.getElementById("zx2BarraRespaldoJSON");
+  if (!barra && btnNuevaJornadaEl && btnNuevaJornadaEl.parentElement) {
+    barra = document.createElement("div");
+    barra.id = "zx2BarraRespaldoJSON";
+    barra.style.cssText = [
+      "margin-top:10px",
+      "padding-top:10px",
+      "border-top:1px dashed rgba(148,163,184,0.22)",
+      "display:flex",
+      "flex-wrap:wrap",
+      "gap:8px",
+      "align-items:center",
+      "justify-content:flex-end"
+    ].join(";");
+
+    barra.innerHTML = `
+      <span style="font-size:11px;color:#94a3b8;margin-right:auto;">Respaldo entre dispositivos (JSON):</span>
+      <button type="button" id="zx2ExportarJsonBtn" class="btn btn-ghost btn-sm" data-tooltip="Descarga tus paradas y moneda en un archivo .json">⬇ Exportar respaldo</button>
+      <button type="button" id="zx2ImportarJsonBtn" class="btn btn-ghost btn-sm" data-tooltip="Carga un respaldo .json desde otro equipo">⬆ Importar respaldo</button>
+      <input type="file" id="zx2ImportarJsonInput" accept=".json,application/json" style="display:none;" />
+    `;
+
+    btnNuevaJornadaEl.parentElement.insertAdjacentElement("afterend", barra);
+
+    const btnExportar = barra.querySelector("#zx2ExportarJsonBtn");
+    const btnImportar = barra.querySelector("#zx2ImportarJsonBtn");
+    const inputArchivo = barra.querySelector("#zx2ImportarJsonInput");
+
+    btnExportar.addEventListener("click", () => {
+      const payload = {
+        app: "Ruta Técnica App — Zerox200",
+        version: "1.0",
+        exportadoEn: new Date().toISOString(),
+        moneda: monedaActual,
+        paradas: paradas.map(normalizarParada)
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `respaldo-ruta-tecnica-${obtenerFechaHoyISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    btnImportar.addEventListener("click", () => {
+      inputArchivo.value = "";
+      inputArchivo.click();
+    });
+
+    inputArchivo.addEventListener("change", (ev) => {
+      const archivo = ev.target.files && ev.target.files[0];
+      if (!archivo) return;
+
+      const lector = new FileReader();
+      lector.onload = () => {
+        try {
+          const parsed = JSON.parse(String(lector.result || "{}"));
+          const listaEntrante = Array.isArray(parsed)
+            ? parsed
+            : (Array.isArray(parsed.paradas) ? parsed.paradas : null);
+
+          if (!listaEntrante) {
+            alert("El archivo seleccionado no contiene un respaldo válido de paradas.");
+            return;
+          }
+
+          const confirmar = confirm(
+            `¿Importar ${listaEntrante.length} parada(s) desde "${archivo.name}"? Esto reemplazará las paradas actuales de la Versión Completa en este navegador.`
+          );
+          if (!confirmar) return;
+
+          paradas = listaEntrante.map(normalizarParada);
+          if (parsed && typeof parsed.moneda === "string" && parsed.moneda.includes("|")) {
+            monedaActual = parsed.moneda;
+            guardarMoneda(monedaActual);
+            if (selectorMonedaEl) selectorMonedaEl.value = monedaActual;
+          }
+
+          guardarParadas();
+          avisoOculto = false;
+          activarFiltro("TODAS");
+          render();
+          alert("Respaldo importado correctamente.");
+        } catch {
+          alert("No se pudo leer el archivo JSON. Verifica que no esté dañado.");
+        }
+      };
+      lector.readAsText(archivo);
+    });
+  }
+
+  if (barra) {
+    barra.style.display = "flex";
+  }
+}
+
 function render() {
   asegurarCampoAnticipoEnFormulario();
   actualizarResumen();
   actualizarRecordatorioYTitulo();
   renderLista();
+  asegurarBarraRespaldoJSON();
 }
 
 selectorMonedaEl.value = monedaActual;
@@ -1243,6 +1351,7 @@ formParadaEl.addEventListener("submit", (e) => {
     antWrap._plegarYReset();
   }
   sincronizarFechaYPeriodoPorDefecto();
+  activarFiltro("TODAS");
   formParadaEl.cliente.focus();
   render();
 });
