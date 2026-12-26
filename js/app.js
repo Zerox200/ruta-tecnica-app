@@ -696,7 +696,10 @@ function asegurarModalCobro() {
           <option value="ajustar_cierre">Ajustar monto final al cobrado al finalizar (saldo $0)</option>
         </select>
       </div>
-      <div id="zx2SaldoPreview" style="font-size:12px;color:#fbbf24;margin-bottom:12px;"></div>
+      <div id="zx2SaldoPreview" style="font-size:12px;color:#fbbf24;margin-bottom:8px;"></div>
+      <div id="zx2AccionSaldoRapida" style="display:none;margin-bottom:12px;">
+        <button type="button" id="zx2PagarSaldoBtn" style="background:#0f766e;color:#ffffff;border:1px solid #14b8a6;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;width:100%;"></button>
+      </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" id="zx2CancelarCobroBtn" style="background:#334155;color:#f8fafc;border:none;border-radius:8px;padding:7px 12px;cursor:pointer;">Cancelar</button>
         <button type="button" id="zx2GuardarCobroBtn" style="background:#16a34a;color:#ffffff;border:none;border-radius:8px;padding:7px 14px;font-weight:600;cursor:pointer;">Guardar cobro</button>
@@ -716,16 +719,34 @@ function asegurarModalCobro() {
     const acordado = Math.max(0, parseFloat(box.querySelector("#zx2MontoAcordado").value) || 0);
     const abonado = Math.max(0, parseFloat(box.querySelector("#zx2MontoAbonado").value) || 0);
     const modoCierre = box.querySelector("#zx2CierreSaldoModo").value;
+    const accionRapidaEl = box.querySelector("#zx2AccionSaldoRapida");
+    const pagarSaldoBtn = box.querySelector("#zx2PagarSaldoBtn");
 
     let saldo = Math.max(0, acordado - abonado);
     if (modoCierre === "liquidar" || modoCierre === "ajustar_cierre") {
       saldo = 0;
     }
 
+    const faltanteReal = Math.max(0, acordado - abonado);
+    if (accionRapidaEl && pagarSaldoBtn) {
+      if (faltanteReal > 0 && modoCierre === "respetar") {
+        accionRapidaEl.style.display = "block";
+        pagarSaldoBtn.textContent = `Cobrar saldo pendiente (${formatearMonto(faltanteReal)}) → Total cobrado: ${formatearMonto(acordado)}`;
+        pagarSaldoBtn.onclick = () => {
+          box.querySelector("#zx2MontoAbonado").value = acordado.toFixed(2);
+          box.querySelector("#zx2MomentoPago").value = "Al finalizar";
+          box.querySelector("#zx2CierreSaldoModo").value = "liquidar";
+          recalcularVista();
+        };
+      } else {
+        accionRapidaEl.style.display = "none";
+      }
+    }
+
     box.querySelector("#zx2SaldoPreview").textContent =
       saldo > 0
-        ? `Quedará saldo pendiente por cobrar: ${formatearMonto(saldo)} (de ${formatearMonto(acordado)})`
-        : "Sin saldo pendiente al cierre";
+        ? `Cobrado acumulado: ${formatearMonto(abonado)} · Saldo pendiente: ${formatearMonto(saldo)} (de ${formatearMonto(acordado)})`
+        : `Total cobrado al cierre: ${formatearMonto(modoCierre === "liquidar" ? acordado : abonado)} · Sin saldo pendiente`;
   };
 
   box.addEventListener("click", (ev) => {
